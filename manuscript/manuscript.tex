@@ -67,6 +67,13 @@ monomial support graphs; intrinsic representation complexity.
 
 \section{Introduction}
 
+\noindent\textbf{Research provenance.}
+This preprint reports an AI-generated mathematical investigation initiated,
+promoted and directed by Jonathan H.~Berger. The substantive mathematical
+research, proof development, computational work and manuscript drafting were
+performed using OpenAI's ChatGPT under his direction. See the contribution
+and AI-use disclosure in Section~\ref{sec:discussion}.
+
 Variable elimination is a foundational operation in constraint solving,
 symbolic computation and knowledge compilation. A classical issue is the
 growth of intermediate factors or polynomials as variables are eliminated.
@@ -909,7 +916,11 @@ Nevertheless, we provide executable verification at three levels:
 full or sampled truth-table validation of the lifts, exact
 small-relation optimization, and exhaustive small-graph enumeration.
 All programs use the Python standard library or C++17. The archive
-includes source, commands and execution logs.
+includes source, commands and execution logs. ChatGPT designed and wrote the
+verification programs and invoked the computational tools to execute them;
+the numerical counts are outputs of the supplied Python and C++ programs,
+rather than estimates generated in conversational text. The executable
+tests can be rerun without ChatGPT or any other AI model.
 
 \subsection{Computing the exact intrinsic cost for small relations}
 Let $B=\{0,1\}^X\setminus S$. A nonzero polynomial equation can
@@ -1098,14 +1109,30 @@ source listing, recorded logs, a reproduction script and a SHA-256
 manifest. The enumeration may be run without the expected-count file,
 and the count comparison is a separate optional verification step.
 No external data, proprietary solver or internet connection is
-needed to rerun the mathematical checks. The archive accompanies
-this manuscript. A public archival identifier has not yet been assigned;
-it will be supplied after deposit and before journal publication.
+needed to rerun the mathematical checks. The repository is
+\href{https://github.com/jberger229-SL/pure-product-peak-transfer}{\texttt{jberger229-SL/pure-product-peak-transfer}}
+on GitHub. A version-specific archival identifier will be supplied after
+deposit; none has yet been assigned.
 
-\paragraph{Assistance disclosure.}
-Generative AI assisted with mathematical exploration, proof drafting,
-computational materials and manuscript preparation.
+\paragraph{Author contribution and generative-AI disclosure.}
+Jonathan H.~Berger initiated, promoted and directed the project, established
+the research objectives, supplied project materials, requested iterative
+investigation and critical review, and directed preparation for dissemination.
+OpenAI's ChatGPT performed the substantive literature searching and synthesis,
+mathematical exploration, development and drafting of arguments and proofs,
+design and implementation of computational experiments, execution and
+interpretation of calculations using computational tools, and writing,
+editing and revision of the manuscript and reproducibility materials under
+the author's direction. The contributions of AI were therefore substantially
+more extensive than language editing or proofreading. This is a human-directed,
+AI-generated research preprint. AI is not listed as an author, and the
+author's role is not represented as independent derivation of the mathematical
+proofs or independent execution of the computations. Independent human
+mathematical verification is not claimed; readers are encouraged to check
+the proofs and rerun the supplied programs. This preprint is not represented
+as an accepted peer-reviewed journal publication.
 
+\clearpage
 \begin{thebibliography}{99}
 \small
 \bibitem{polybori}

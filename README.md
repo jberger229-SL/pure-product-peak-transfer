@@ -2,7 +2,7 @@
 
 **Jonathan H. Berger — 1 January 2027**
 
-This is the reproducibility supplement to the accompanying mathematical manuscript. Read the [PDF](manuscript/manuscript.pdf) or [LaTeX source](manuscript/manuscript.tex).
+This is a human-directed, AI-generated research preprint and its reproducibility supplement. Jonathan H. Berger initiated, promoted and directed the project. OpenAI's ChatGPT performed the substantive literature research, mathematical exploration and proof development, computational experiment design, coding and execution, and manuscript writing and revision. No independent human mathematical verification or formal journal acceptance is claimed. The full contribution and AI-use disclosure appears in the manuscript. Read the [PDF](manuscript/manuscript.pdf) or [LaTeX source](manuscript/manuscript.tex).
 
 The invariant is a static minimax over exact Boolean relation representations at coordinate projections. It is not an elimination algorithm: every unsatisfiable system has intrinsic peak 1. Copy-and-pin lifts cannot reduce intrinsic ANF cost.
 
