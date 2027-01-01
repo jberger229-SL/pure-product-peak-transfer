@@ -1,0 +1,10 @@
+Executed: 2027-01-01
+Python 3.12.16 (standard library)
+C++ compiler: GCC 14.2.0 (Debian 14.2.0-19), C++17
+Execution mode: bash run_checks.sh --enumerate-only
+The expected-count manifest was physically absent during all enumeration programs.
+Outcome: all enumeration and mathematical assertions passed; count comparison not run.
+Afterward, restored the unchanged expected-count manifest.
+Separate command: python3 code/check_logs.py results/local
+Outcome: Expected count manifest verified.
+All verification source files and expected counts are byte-identical to the previous package.

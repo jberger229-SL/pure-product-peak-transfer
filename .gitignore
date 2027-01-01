@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+results/local/
+manuscript/*.aux
+manuscript/*.log
+manuscript/*.out
+manuscript/*.toc
+manuscript/*.fls
+manuscript/*.fdb_latexmk
+.DS_Store

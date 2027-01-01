@@ -1,0 +1,4 @@
+independent exact-cost oracle: relations=278
+injective-feature affine check: {'forests': 339, 'systems': 45898, 'injective': 10953, 'injective_with_adjacent': 3366}
+one-hot witness: C4 N= 21 monomials= 31 max component= 4 adjacent flips excluded= 63
+one-hot witness: P6 N= 27 monomials= 37 max component= 6 adjacent flips excluded= 81

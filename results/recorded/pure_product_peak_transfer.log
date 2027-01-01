@@ -1,0 +1,1 @@
+pure product transfer audits {'full_truth_table_systems': 59, 'full_truth_table_assignments': 44032, 'cut_assignment_checks': 427662, 'cut_checks': 4220, 'ordered_prefixes': 21360, 'systems': 76, 'max_C4_variables': 23, 'max_C4_component': 4, 'max_P6_variables': 33, 'max_P6_component': 6, 'large_full_assignment_samples': 3400} elapsed 0.893

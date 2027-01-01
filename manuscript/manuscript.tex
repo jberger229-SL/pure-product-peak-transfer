@@ -1,0 +1,1161 @@
+\documentclass[11pt]{article}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array}
+\usepackage[final]{microtype}
+\usepackage[hidelinks]{hyperref}
+% Explicit Unicode maps for searchable, copyable mathematics in pdfLaTeX.
+\input{glyphtounicode.tex}
+\pdfgentounicode=1
+\hypersetup{pdftitle={Exact Peak Preservation under Boolean Copy-and-Pin Lifts and a Sharp Six-Vertex Threshold for Pure-Product Forests},pdfauthor={Jonathan H. Berger}}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\F}{\mathbb F_2}
+\newcommand{\B}{\mathcal B}
+\newcommand{\wt}{\operatorname{wt}}
+\newcommand{\opt}{P^{*}}
+\newcommand{\proj}{\operatorname{pr}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\Z}{\operatorname{Z}}
+\newcommand{\C}{\mathcal C}
+\newcommand{\N}{\operatorname{N}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\doi}[1]{\newline\href{https://doi.org/#1}{\mbox{\nolinkurl{#1}}}}
+\setlength{\emergencystretch}{2em}
+\title{\bfseries Exact Peak Preservation under Boolean Copy-and-Pin Lifts and a Sharp Six-Vertex Threshold for Pure-Product Forests}
+\author{Jonathan H. Berger}
+\date{1 January 2027}
+\begin{document}
+\maketitle
+\begin{abstract}
+We study the smallest possible peak representation complexity along exact,
+single-coordinate existential elimination of a finite Boolean relation.
+The cost of a relation is the minimum aggregate number of monomial
+occurrences in any expanded multilinear algebraic normal form (ANF) system
+defining it exactly, without auxiliary variables. We prove that for a
+deterministic copy-and-pin lift, its optimal elimination peak equals the
+maximum of the original optimal peak and the initial intrinsic cost of the
+lift. A term-occurrence construction transforms any quadratic Boolean
+system into a pure product system, with constants permitted, whose
+quadratic monomial graph is a subgraph of disjoint four-cycles or,
+alternatively, disjoint six-vertex paths. The construction uses linearly
+many coordinates and monomial occurrences, and has bounded equation
+occurrence per variable. We also show that when the neighbors of leaves
+cover the edges of a monomial graph, an injective edge-product map on the
+solution relation forces that relation to be affine. This yields a
+matching impossibility for universal parsimonious coordinate-projection
+encodings on forest components of at most five vertices. With linear
+terms permitted, the corresponding sharp bound is instead two vertices.
+We extend the
+peak identity to several other semantic representation measures, and give
+an example where the analogous additive DNF bound fails exponentially.
+The invariant equals one on every empty relation and does not measure
+refutation or the work needed to obtain a minimum representation.
+The results are static representation statements, not unrestricted
+computational complexity or a separation of complexity classes.
+\end{abstract}
+
+\noindent\textbf{Keywords:} Boolean polynomial systems; algebraic normal form;
+existential elimination; variable splitting; parsimonious encodings;
+monomial support graphs; intrinsic representation complexity.
+
+\section{Introduction}
+
+Variable elimination is a foundational operation in constraint solving,
+symbolic computation and knowledge compilation. A classical issue is the
+growth of intermediate factors or polynomials as variables are eliminated.
+Bucket elimination, for instance, relates computational cost to the
+interaction graph and induced width of an elimination order
+\cite{dechter}. Finite-field quantifier elimination can instead be
+implemented through elimination ideals and Gr\"obner bases \cite{gao}.
+Both settings motivate a more elementary semantic question: how small
+\emph{could} an exact representation of each intermediate relation be,
+if its representation were optimized independently at every cut?
+
+In this paper the coordinates are Boolean, and the representation
+language consists of conjunctions of polynomial equations over the
+Boolean ring. We minimize the sum of canonical ANF monomial occurrences
+over all exact systems on the retained coordinates, and then minimize
+the largest such cost over all single-coordinate elimination orders.
+The cost is a static, information-theoretic measure of expanded
+representation size, not the complexity of constructing a representation.
+Each minimum is taken independently, with no syntactic or algorithmic
+continuity between successive cuts. Thus $\opt(F)$ depends on the
+solution relation, not on the original presentation of the equations.
+In particular, an inconsistent system has an empty relation at every
+cut and peak exactly one, even if its inconsistency is difficult to
+prove. No refutation complexity, decision complexity, or transition
+cost is captured. We use elimination only to specify a family of
+semantic projections and a minimax ordering problem.
+
+A standard way to simplify the occurrence pattern of a constraint system
+is to split variables and impose equality constraints on the resulting
+copies. Such techniques are classical in bounded-occurrence constraint
+reductions (see, e.g., \cite{tovey}). The present question is whether that
+operation preserves the \emph{minimum over all elimination orders}, rather
+than just the set of satisfying assignments after projecting auxiliaries.
+
+The main results have three parts. First, a general copy-and-pin lift
+satisfies an elementary exact optimal-peak identity. It is not a
+compression result: these lifts do not reduce intrinsic ANF cost, and
+cheap equality constraints are essential for controlling inflation.
+Second, the identity applies to explicit representation lifts from
+arbitrary quadratic Boolean systems to pure edge-product equations
+with disjoint small monomial-support blocks. Third, a structural fact
+about the fibers of the edge-product map gives an impossibility for all
+parsimonious coordinate-projection encodings into smaller pure-product
+forest components, irrespective of the auxiliary functions used.
+A linear-allowed matching construction provides the comparison
+baseline: its sharp bound is two rather than six vertices.
+The contrast isolates the effect of disallowing direct coordinate
+readouts; it is not a lower bound for arbitrary quadratic systems.
+
+The distinction between unique extension and ordinary existential
+extension is important. Unique primitive-positive definitions and
+fine-grained constraint reductions have an established literature
+\cite{lagerkvist,nordh}. We use an explicit support-graph restriction
+on the raw Boolean coordinates, with equations that may couple arbitrarily
+many separate graph components. We do not impose a small primal graph or
+a fixed constraint arity. Section~\ref{sec:discussion} discusses the
+scope of these differences and limitations of the results.
+
+\section{The semantic elimination model}
+
+For a finite coordinate set $X$, write
+\[
+  \B_X=\F[x_i:i\in X]/\langle x_i^2+x_i:i\in X\rangle.
+\]
+Every Boolean function on $\{0,1\}^X$ has a unique multilinear ANF
+representation
+\[
+  f(x)=\sum_{U\subseteq X} c_U\prod_{i\in U}x_i,\qquad c_U\in\F.
+\]
+The empty product is $1$. Define $\wt(f)=|\{U:c_U=1\}|$.
+In particular $\wt(0)=0$ and $\wt(1)=1$. Reduction
+modulo $x_i^2=x_i$ and cancellation over $\F$ are understood whenever
+a polynomial is written in canonical form. The Boolean ring and its
+computational representations are standard; see, for example, \cite{polybori}.
+
+For a finite list $F=(f_1,\dots,f_m)$ of polynomials in $\B_X$, let
+\[
+ \Z(F)=\{x\in\{0,1\}^X:f_j(x)=0\text{ for all }j\}.
+\]
+An empty list defines the full cube. Coordinates not used by the
+polynomials are still part of $X$.
+
+\begin{definition}[Intrinsic aggregate ANF cost]\label{def:mu}
+For $S\subseteq\{0,1\}^X$, put
+\[
+  \mu(S)=\min_{F:\,\Z(F)=S}\sum_{f\in F}\wt(f).
+\]
+The minimum is over systems in $\B_X$, with no new coordinates and no
+degree bound. The function $1_{\{0,1\}^X\setminus S}$, expressed in
+ANF, is an exact single-equation representation; hence the minimum
+exists. Thus $\mu(\varnothing)=1$ and $\mu(\{0,1\}^X)=0$.
+\end{definition}
+
+For $T\subseteq X$ let $S_T=\proj_T(S)$ be the coordinate projection:
+an assignment on $T$ belongs to $S_T$ precisely if it has a completion in
+$S$. Let $n=|X|$. For a permutation $\pi=(i_1,\ldots,i_n)$ of $X$,
+define $T_j=X\setminus\{i_1,\ldots,i_j\}$ ($0\leq j\leq n$).
+\begin{definition}[Intrinsic optimal elimination peak]\label{def:peak}
+\[
+ P_\pi(S)=\max_{0\leq j\leq n}\mu(S_{T_j}),\qquad
+ \opt(S)=\min_{\pi}P_\pi(S).
+\]
+For a supplied system $F$, write $\opt(F)=\opt(\Z(F))$.
+Both initial and terminal cuts are included. On the empty coordinate set
+there is one empty assignment, and the definitions continue to apply.
+\end{definition}
+
+\paragraph{Degenerate relations and non-algorithmic scope.}
+If $S=\varnothing$, every $S_T$ is empty, even at $T=\varnothing$,
+so $P_\pi(S)=\opt(S)=1$ for every order. If $S$ is the full cube,
+every projection is a full cube and $\opt(S)=0$. In particular,
+an unsatisfiable input of any syntactic complexity has peak one.
+The optimal system $1=0$ does not constitute an efficiently obtainable
+refutation of the supplied input. This degeneracy is a consequence of
+the intended semantic definition; replacing it by a cost of
+transformations or certificates would define a different invariant and
+is outside the preservation results below.
+
+\begin{lemma}[Contraction does not increase ANF cost]\label{lem:contraction}
+Substituting a constant $0$ or $1$ for a coordinate, or identifying two
+coordinates, cannot increase the sum of ANF term counts of a supplied
+system.
+\end{lemma}
+\begin{proof}
+Each monomial maps to zero or to one monomial after the substitution
+and reduction of powers; coincident terms may cancel. Summing over
+equations proves the assertion.
+\end{proof}
+
+\begin{remark}
+The cost in Definition~\ref{def:mu} counts occurrences, not degree,
+total literal occurrences, maximum equation size, or distinct
+monomials across the system. The quadratic and pure-product
+restrictions used later apply to the \emph{initial} input. They do not
+restrict valid intermediate defining systems. The theorem does not
+apply if intermediate representations must remain quadratic.
+\end{remark}
+
+\section{Exact preservation under copies and pins}\label{sec:copy}
+
+Let $X$ be the original coordinate set and $Y$ a new coordinate set.
+Partition $Y$ into nonempty, pairwise disjoint groups $G_i$ indexed
+by $i\in X$, together with a disjoint set $A$ of pinned coordinates
+(possibly empty). All pins are $1$ below. Define the copy-and-pin lift
+of $S$ to be
+\[
+ \C(S)=\{y\in\{0,1\}^Y:\exists x\in S,\ 
+     y_g=x_i\ (g\in G_i),\ y_a=1\ (a\in A)\}.
+\]
+Put $D=\sum_{i\in X}(|G_i|-1)$ and $a=|A|$; $\ind_{E}$ denotes the indicator of a condition $E$.
+The map $x\mapsto y$ is a bijection from $S$ onto $\C(S)$, and one
+representative coordinate from each group gives its inverse.
+
+For any retained set $T\subseteq Y$, write
+\[
+ R(T)=\{i\in X:G_i\cap T\ne\varnothing\},\qquad
+ d(T)=\sum_{i\in R(T)}(|G_i\cap T|-1).
+\]
+
+\begin{lemma}[Projected lift and cut sandwich]\label{lem:cut}
+The relation $\C(S)_T$ is precisely a copy-and-pin lift of $S_{R(T)}$
+with groups $G_i\cap T$ and pins $A\cap T$. Moreover,
+\begin{equation}\label{eq:sandwich}
+\mu(S_{R(T)})\leq\mu(\C(S)_T)
+\leq\mu(S_{R(T)})+2d(T)+2\,\ind_{A\cap T\ne\varnothing}.
+\end{equation}
+\end{lemma}
+\begin{proof}
+Projecting a lift of an assignment in $S$ yields copies of an
+assignment in $S_{R(T)}$ and the surviving pins. Conversely, any such
+assignment extends to one in $S$ by the definition of projection;
+filling its remaining copies and anchors produces a full lifted
+assignment. This establishes the claimed exact relation at every cut.
+
+For the lower bound take any system defining $\C(S)_T$ exactly.
+In every equation replace all surviving copies of group $i$ by
+$x_i$ and all surviving pins by $1$. An assignment on $R(T)$ satisfies
+the substituted system if and only if its copied and pinned assignment
+belongs to $\C(S)_T$, equivalently if and only if it belongs to
+$S_{R(T)}$. Lemma~\ref{lem:contraction} now gives the lower bound
+after minimizing the input system.
+
+For the upper bound choose a representative $r_i\in G_i\cap T$ for
+each live group. Express an optimal system for $S_{R(T)}$ on these
+representatives and append the two-term equations
+$y_g+y_{r_i}=0$ for all other surviving copies $g$. If any pins
+survive, append the single equation
+\[
+         1+\prod_{a\in A\cap T}y_a=0.
+\]
+The added costs are respectively $2d(T)$ and at most two. The latter
+equation is legitimate even when its degree exceeds two because
+Definition~\ref{def:mu} is unrestricted in degree. These equations
+define the retained lift exactly.
+\end{proof}
+
+\begin{lemma}[Redundant-coordinate deletion]\label{lem:redun}
+Erasing a pin or erasing a copy while a second member of the same
+group survives cannot increase the intrinsic cost of a retained lift.
+\end{lemma}
+\begin{proof}
+If a relation obeys $y_a=1$ in every solution, its projection
+forgetting $a$ is defined by substituting $1$ for $y_a$ in any
+exact defining system: every solution of the substituted system
+extends by setting $y_a=1$. The same argument applies to a relation
+obeying $y_g=y_h$ if $g$ is forgotten and $h$ survives. Thus for
+each such deletion, exact projection is realized by a substitution
+into an optimal system. Lemma~\ref{lem:contraction} applies.
+The assertions remain valid for the empty relation.
+\end{proof}
+
+\begin{theorem}[Exact peak identity]\label{thm:identity}
+For every finite Boolean relation $S$ and every copy-and-pin lift
+as above,
+\begin{equation}\label{eq:identity}
+  \boxed{\opt(\C(S))=\max\{\opt(S),\mu(\C(S))\}.}
+\end{equation}
+In particular,
+\begin{equation}\label{eq:bound}
+ \opt(S)\leq\opt(\C(S))
+ \leq\max\{\opt(S),\mu(S)+2D+2\,\ind_{a>0}\}.
+\end{equation}
+\end{theorem}
+\begin{proof}
+Take an arbitrary elimination order of $Y$. Record an event for
+coordinate $i\in X$ at the deletion of the \emph{last} member of
+$G_i$. There is exactly one such event per original coordinate;
+the events occur at distinct steps. They therefore define a
+permutation of $X$. At the initial cut and immediately after each
+event, the set $R(T)$ in Lemma~\ref{lem:cut} is exactly the
+corresponding retained set of that original permutation. By
+\eqref{eq:sandwich}, the maximum lifted cost is at least the peak
+of that original permutation, which is at least $\opt(S)$.
+It is also at least $\mu(\C(S))$ because the initial state is
+included. This proves the lower bound for \emph{every} lifted order.
+
+For the reverse direction, first delete all pins and all but one
+member of each group, never deleting its last member in this phase.
+By Lemma~\ref{lem:redun}, the intrinsic cost along this phase never
+increases. The resulting relation is a relabeling of $S$. Now follow
+an optimal original elimination order. The peak of the concatenated
+order is at most $\max\{\mu(\C(S)),\opt(S)\}$, proving
+\eqref{eq:identity}. Taking $T=Y$ in \eqref{eq:sandwich} gives
+\eqref{eq:bound}.
+\end{proof}
+
+\begin{corollary}[An input-size criterion]\label{cor:exactsize}
+If $H$ is any supplied exact defining system for $\C(S)$ and
+$\opt(S)\geq\sum_{h\in H}\wt(h)$, then
+$\opt(\C(S))=\opt(S)$.
+\end{corollary}
+\begin{proof}
+The supplied sum is an upper bound for $\mu(\C(S))$. Apply
+Theorem~\ref{thm:identity}.
+\end{proof}
+
+The identity gives the exact contribution of the initial lifted cost,
+rather than a separate algorithm for computing it. In particular,
+Lemma~\ref{lem:cut} at $T=Y$ shows $\mu(\C(S))\geq\mu(S)$,
+and Theorem~\ref{thm:identity} gives $\opt(\C(S))\geq\opt(S)$.
+There is no compression power: the auxiliary coordinates are only
+copies or constants, not general Boolean functions as in circuit-gate
+or Tseitin extensions. A deterministic lift can have a larger initial
+intrinsic cost even when every redundant deletion is monotone.
+The identity itself is elementary; its use as a size-preservation
+statement requires a separate bound on that initial cost. The ANF
+bound in \eqref{eq:bound} supplies such a bound, whereas
+Section~\ref{sec:other} shows a different representation language
+where inflation is exponential. Neither the optimum nor the original
+optimal order is asserted to be efficiently computable.
+
+\section{Pure-product quadratic lifts and the linear-term baseline}\label{sec:compiler}
+
+\begin{definition}[Pure-product system and monomial graph]
+A pure-product system on $Y$ has equations whose canonical form is
+$c+\sum_{\{u,v\}\in E'}y_uy_v=0$, with $c\in\F$, $u\ne v$.
+Its monomial graph $G=(Y,E)$ contains the unordered pair $\{u,v\}$ as
+an edge if that monomial occurs in at least one supplied equation.
+Isolated coordinates are retained. We write $P_k$ for the simple
+path on $k$ vertices and $C_k$ for the simple cycle on $k$ vertices.
+\end{definition}
+
+This monomial graph is not the usual constraint primal graph: an
+equation can contain terms on many separate monomial components.
+No claim about the treewidth of the primal or incidence graph
+follows from a bound on monomial component size.
+
+\paragraph{Why exclude linear terms?}
+Pure-product equations are the inverse images of affine constraints
+on pair-product observations $x_ux_v$, with no independent singleton
+features $x_v$; see Section~\ref{sec:forest}. This is a precise
+restricted representation class, in which a raw coordinate may be
+unobservable on an entire edge-feature fiber. The forest question is
+which such observation graphs permit universal unique extensions.
+We study the restriction to isolate this structural issue, not because
+ordinary quadratic equations lack linear terms, nor because it models
+all SAT or algebraic solving. Allowing singleton observations removes
+the obstruction: Proposition~\ref{prop:matching} makes the contrast
+exact. The six-vertex bound is intrinsically relative to this choice
+of admissible input features.
+
+\begin{theorem}[Bounded-support pure-product lifts]\label{thm:compiler}
+Let $F$ be a supplied system of quadratic (degree at most two)
+canonical Boolean polynomials on $n$ labelled coordinates, supplied
+as an ordered list. First discard all zero equations $0=0$. Let $M_j$ be the
+total number of degree-$j$ monomial occurrences in the supplied
+equations, for $j=0,1,2$, and let $r$ be the number of coordinates
+appearing in a nonconstant monomial. There are two uniform
+polynomial-time constructions $L_{C_4}(F)$ and $L_{P_6}(F)$ with the
+following properties:
+\begin{enumerate}
+\item Each is a pure-product system. Its monomial graph is a
+  subgraph of a disjoint union of copies of $C_4$ or $P_6$,
+  respectively, including smaller components and isolated vertices.
+\item Each solution relation is a deterministic copy-and-pin lift
+  of $\Z(F)$. In particular, coordinate projection onto one copy
+  per original coordinate is a bijection.
+\item The number of coordinates $N$, supplied monomial occurrences
+  $M'$, and extra copies $D$ satisfy the counts in
+  Table~\ref{tab:counts}. Each new coordinate occurs in at most four
+  supplied equations, and monomial graph degree is at most two.
+\item For either construction $L$, putting $S=\Z(F)$,
+\[
+\begin{split}
+ \opt(L(F))&=\max\{\opt(F),\mu(\Z(L(F)))\},\\
+ \opt(L(F))&\leq\max\{\opt(F),\mu(S)+2D
+                       +2\,\ind_{M_1+M_2>0}\}.
+\end{split}
+\]
+\end{enumerate}
+\end{theorem}
+
+\begin{table}[ht]
+\centering
+\caption{Exact size counts for the literal construction, after removing zero
+input equations but before optional removal of redundant output equations.}
+\label{tab:counts}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & $L_{C_4}$ & $L_{P_6}$\\
+\midrule
+Coordinates $N$ & $4M_2+3M_1+n-r$ & $6M_2+3M_1+n-r$\\
+Monomial occurrences $M'$ & $M_0+5M_1+7M_2-2r$ &
+ $M_0+5M_1+9M_2-2r$\\
+Extra copies $D$ & $M_1+2M_2-r$ & $M_1+2M_2-r$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proof}
+Discard zero equations, retaining the relative order of the rest.
+Number input coordinates $1,\ldots,n$. Process equations in list
+order, and within each equation process canonical monomials in
+increasing support-mask order $\sum_{i\in U}2^{i-1}$ for support $U$.
+For degree two take $i<j$. Allocate consecutive fresh coordinate
+indices in the listed block order. We allocate a private block for
+\emph{each} nonconstant monomial occurrence, not just for each distinct
+monomial. Constants are copied unchanged. These conventions fix the
+construction for a given ordered input, not for every equivalent
+presentation of its solution relation.
+\smallskip
+
+\noindent\textit{Quadratic occurrences ($C_4$ construction).}
+For an occurrence $x_ix_j$, allocate distinct fresh coordinates
+$a,u,v,b$. Replace the occurrence by $uv$. Associate $u$ with
+logical coordinate $i$ and $v$ with $j$. Add the pin equation
+$ab+1=0$. Define the readouts of the two raw copies to be $au$ and
+$bv$, respectively. The possible edges are the four-cycle in
+Figure~\ref{fig:blocks}(a).
+
+\smallskip
+\noindent\textit{Quadratic occurrences ($P_6$ construction).}
+Allocate six distinct fresh coordinates $b,a,u,v,c,d$. Replace
+$x_ix_j$ by $uv$, associate $u$ with $i$ and $v$ with $j$,
+add $ab+1=0$ and $cd+1=0$, and use the readouts $au$ and $cv$.
+The possible edges form the path in Figure~\ref{fig:blocks}(b).
+
+\smallskip
+\noindent\textit{Linear occurrences (both constructions).}
+For an occurrence $x_i$ allocate three fresh coordinates $u,a,b$,
+impose $ab+1=0$, and replace the occurrence with $au$, which is also
+the readout of copy $u$ of coordinate $i$.
+
+\smallskip
+\noindent\textit{Equality chains and unused coordinates.}
+For each original coordinate $i$ that occurs in some nonconstant term,
+list the raw copies $g_1,\ldots,g_k$ and their readouts
+$\rho_1,\ldots,\rho_k$ in allocation order. Process logical
+coordinates in increasing index order, and append $k-1$ equations
+\[
+       \rho_j+\rho_{j+1}=0\quad (1\leq j<k).
+\]
+The readouts are always pure quadratic monomials; these equations
+introduce no pair edge connecting two private blocks. If $i$ never
+occurs, allocate one free isolated coordinate in its group.
+
+\smallskip
+\noindent\textit{Exact solution relation.}
+A pin equation $ab+1=0$ forces both $a$ and $b$ to equal $1$.
+Hence each readout equals the corresponding raw copy. The
+chain equations force all copies of each logical coordinate to agree.
+The translated original equations then evaluate exactly as the
+original ones, so any lifted solution determines an original one.
+Conversely, copying a satisfying original assignment into each
+raw group and setting every anchor to $1$ satisfies every
+translated, pin and chain equation. This extension is unique, and the
+solution relation is precisely a lift of the form in
+Section~\ref{sec:copy}.
+
+\smallskip
+\noindent\textit{Support and size.}
+No new pair joins distinct private blocks. A readout not used in an
+equation may correspond to an absent edge; claiming a subgraph
+rather than literal equality of support graphs handles this case.
+Each raw copy occurs in the one translated equation and at most
+two chain equations. Each anchor occurs in its pin equation, at
+most two chain equations, and possibly the translated equation of a
+linear occurrence. Thus no coordinate occurs in more than four
+equations. All coordinates are in the stated blocks or are isolated.
+
+There are $M_1+2M_2$ raw copies of used variables and $n-r$ free
+coordinates, so $D=M_1+2M_2-r$. There are $2(M_1+M_2)$ anchors
+in the cycle construction and $2M_1+4M_2$ in the path construction.
+The translated equations have $M_0+M_1+M_2$ occurrences. The pin
+equations cost $2(M_1+M_2)$ or $2M_1+4M_2$ occurrences,
+respectively, and the $D$ chain equations cost $2D$. These
+totals give Table~\ref{tab:counts}. Fresh coordinate indices
+can be assigned while scanning the sparse input; the construction
+is uniform and polynomial-time, with linear overhead in counts
+rather than a claim about the bit length of every index encoding.
+Pin equations are emitted during each private allocation, followed
+by its translated input equation when that equation is complete;
+the chain equations are emitted after the scan.
+
+Finally apply Theorem~\ref{thm:identity}; a pin exists exactly when
+there is a nonconstant occurrence. This proves all four properties.
+\end{proof}
+
+\begin{figure}[ht]
+\centering
+\setlength{\unitlength}{1mm}
+\begin{picture}(145,41)
+\put(8,30){\makebox(0,0)[r]{(a)}}
+\put(23,35){\circle*{2.0}}\put(42,35){\circle*{2.0}}
+\put(42,19){\circle*{2.0}}\put(23,19){\circle*{2.0}}
+\put(23,35){\line(1,0){19}}\put(23,19){\line(1,0){19}}
+\put(23,19){\line(0,1){16}}\put(42,19){\line(0,1){16}}
+\put(23,38){\makebox(0,0){$a$}}\put(42,38){\makebox(0,0){$u$}}
+\put(23,15){\makebox(0,0){$b$}}\put(42,15){\makebox(0,0){$v$}}
+\put(18,27){\makebox(0,0)[r]{pin}}
+\put(46,27){\makebox(0,0)[l]{$uv$}}
+\put(32.5,7){\makebox(0,0){readouts $au,bv$}}
+\put(68,30){\makebox(0,0)[r]{(b)}}
+\multiput(77,27)(12,0){6}{\circle*{2}}
+\put(77,27){\line(1,0){60}}
+\put(77,31){\makebox(0,0){$b$}}
+\put(89,31){\makebox(0,0){$a$}}
+\put(101,31){\makebox(0,0){$u$}}
+\put(113,31){\makebox(0,0){$v$}}
+\put(125,31){\makebox(0,0){$c$}}
+\put(137,31){\makebox(0,0){$d$}}
+\put(83,22){\makebox(0,0){pin}}
+\put(107,22){\makebox(0,0){$uv$}}
+\put(131,22){\makebox(0,0){pin}}
+\put(107,7){\makebox(0,0){readouts $au,cv$}}
+\end{picture}
+\caption{Private monomial blocks for a quadratic occurrence. Raw
+copies $u,v$ represent original variables. All other vertices are
+pinned to $1$ by the indicated pin products. Equality-chain equations
+relate readouts between blocks without adding graph edges.}
+\label{fig:blocks}
+\end{figure}
+
+\begin{corollary}[Polynomial-peak equivalence]\label{cor:poly}
+Discard all zero equations and measure the size of a sparse quadratic
+Boolean input by the count $n+M_0+M_1+M_2$, or by a polynomially
+related encoding size.
+The existence of a universal polynomial upper bound on $\opt$
+for general quadratic Boolean systems is equivalent to its existence
+in either of the two pure-product subclasses of
+Theorem~\ref{thm:compiler}. For families whose peak eventually
+exceeds the linear supplied cost of the lift, the optimal peaks
+are equal for all sufficiently large instances.
+\end{corollary}
+\begin{proof}
+Every system in either subclass is quadratic. In the other
+direction use the lift's linear count overhead and
+$\opt(F)\leq\opt(L(F))$. The exact assertion follows from
+Corollary~\ref{cor:exactsize} and Table~\ref{tab:counts}.
+\end{proof}
+
+\paragraph{Presentation dependence of the size bounds.}
+The quantities $N$, $M'$ and $D$ are syntactic counts of this
+particular transformation of the supplied list. They are not functions
+of $S$ alone. For example, a list consisting of $t\geq1$ repetitions
+of $x_1x_2=0$ has the same relation and $\opt=1$ for every $t$,
+whereas the literal lifts in Table~\ref{tab:counts} have respectively
+$4t$ and $6t$ coordinates. Duplicate input equations can be removed
+before construction if desired, but the stated counts use the list
+after deleting zero equations only. No efficient intrinsic
+minimization or removal of semantically redundant constraints is
+assumed. Corollary~\ref{cor:poly} is with respect to supplied sparse
+encoding size, not $\mu(S)$ or a minimal quadratic presentation.
+
+\begin{proposition}[Sharp two-vertex baseline with linear terms]\label{prop:matching}
+If canonical linear terms are allowed in the lifted input, every
+quadratic Boolean system has a parsimonious copy lift with monomial
+graph a matching plus isolated vertices. It has
+\[
+ N=M_1+2M_2+n-r,\qquad
+ M'=M_0+M_1+M_2+2D,
+\]
+where $D=M_1+2M_2-r$, and each coordinate occurs in at most three
+equations. Its optimal peak satisfies Theorem~\ref{thm:identity}
+and $\mu(\mathcal C(S))\leq\mu(S)+2D$. Two vertices is the
+smallest universal component-size bound for parsimonious
+coordinate-projection extensions in this linear-allowed class.
+\end{proposition}
+\begin{proof}
+Use the same deterministic input scan, but allocate one raw copy per
+linear term and two per quadratic term, with no anchors. Translate
+the terms directly into those copies. For the copies in each group,
+append the linear equations $y_{g_j}+y_{g_{j+1}}=0$ in allocation
+order; use a free isolated coordinate for an unused variable.
+Each quadratic occurrence yields its own private edge, and the
+linear equations add no quadratic edges. Copy equalities give a
+unique lift, and the counts and occurrence bound follow from
+$D$ equality equations in total and one translated equation per
+raw copy. The peak claim follows from Theorem~\ref{thm:identity}
+with no pins. For necessity, a graph with components of size at most
+one has no quadratic edges; all equations are affine linear. A
+coordinate projection of its solution relation is empty or affine.
+It therefore cannot encode the nonaffine quadratic relation
+$\{00,01,10\}$ defined by $x_1x_2=0$, even with nonunique
+extensions. This proves the sharp two-vertex bound.
+\end{proof}
+
+\section{Edge-product fibers and the forest threshold}\label{sec:forest}
+
+For a finite simple graph $G=(V,E)$ define the map
+\[
+ \phi_G:\{0,1\}^{V}\longrightarrow\{0,1\}^{E},\qquad
+ \phi_G(x)_{uv}=x_ux_v.
+\]
+A pure-product system with edges among $E$ defines a relation
+$Q=\phi_G^{-1}(A)$ for a set $A$ of edge vectors satisfying affine
+linear equations over $\F$ (possibly inconsistent). Thus $Q$ is
+a union of entire fibers. We shall call a raw coordinate
+\emph{observable on a fiber} if its value is constant on that fiber.
+
+\begin{lemma}[Structure of a nonempty fiber]\label{lem:fiber}
+Let $z$ be an attainable edge vector, and let $U$ be the endpoints
+of edges $e$ with $z_e=1$. Put $W=V\setminus(U\cup N_G(U))$,
+where $N_G(U)$ consists of vertices adjacent to vertices in $U$.
+A raw assignment lies in $\phi_G^{-1}(z)$ if and only if its set of
+one-valued coordinates is $U\cup I$ for an independent set $I$ of
+$G[W]$. In particular, the observable coordinates are exactly
+$U\cup N_G(U)$; vertices in $U$ are forced to $1$ and vertices in
+$N_G(U)\setminus U$ to $0$. Every fiber is connected under
+single-coordinate flips within the fiber.
+\end{lemma}
+\begin{proof}
+All endpoints of selected edges must equal $1$. Any edge with
+both endpoints in $U$ must consequently be selected, since $z$
+is attainable. A vertex outside $U$ adjacent to $U$ must equal
+$0$ or an additional edge would be selected. Remaining one-valued
+vertices must form an independent set of $G[W]$; conversely every
+such set gives exactly the selected edges. The empty independent
+set and each singleton show that every vertex of $W$ is
+unobservable. To connect two assignments, first remove the vertices
+of the first independent set one at a time, then add those of the
+second. Every intermediate set remains independent.
+\end{proof}
+
+\begin{proposition}[Adjacent observable zeros]\label{prop:adjzeros}
+Suppose $uv\in E$, and $u,v$ are both observable with value $0$ on
+a nonempty edge-product fiber. Their component has at least four
+vertices. If $G$ is a forest, it contains a simple six-vertex path
+through $uv$. Both bounds are sharp.
+\end{proposition}
+\begin{proof}
+By Lemma~\ref{lem:fiber}, each of $u,v$ has a neighbor in $U$,
+and vertices of $U$ occur as endpoints of selected edges.
+Since $u,v$ are zero, at least two further vertices in their
+component are required.
+
+For a forest, choose $a\in U$ adjacent to $u$ and $b\in U$
+adjacent to $v$. Choose selected edges $ac$ and $bd$. The four
+vertices $a,b,c,d$ are distinct: $a=b$ would form a triangle
+through $uv$. If $c=b$, the path through $a,b,v,u$ would close a
+four-cycle; if $d=a$, the path through $b,a,u,v$ would also close
+a four-cycle. If $c=d$, there would be a five-cycle. The vertices also differ from $u,v$.
+Thus $c,a,u,v,b,d$ is a simple path.
+
+For sharpness in general, on the cycle $a,u,v,b,a$ take the edge
+vector realized by $a=b=1$, $u=v=0$. The selected edge is
+$ab$, so both zero vertices neighbor $U$. On the path
+$c,a,u,v,b,d$ select the two end edges and no others. This
+likewise gives two observable adjacent zeros. Both examples are
+attainable, and the asserted component sizes are four and six.
+\end{proof}
+
+If two distinct raw coordinates are required to agree in every
+solution of a pure-product system, each must be observable on
+every nonempty feasible fiber. Indeed, if a coordinate is
+unobservable, Lemma~\ref{lem:fiber} gives two assignments in the
+fiber differing only in that coordinate, contradicting the
+agreement condition. The same reasoning applies to complement
+agreement. Proposition~\ref{prop:adjzeros} consequently explains
+the need for six vertices in the direct path gadget when adjacent
+raw copies can both be zero. A stronger obstruction, not limited
+to the equality-copy method, follows.
+
+\begin{theorem}[Leaf-neighbor affine obstruction]\label{thm:affine}
+Let $K=\{v\in V: v\text{ has a neighbor of degree }1\}$.
+Suppose $K$ is a vertex cover of $G$. If $Q$ is the solution
+relation of a pure-product system on $G$ and $\phi_G|_Q$ is
+injective, then $Q$ is empty or an affine subspace of $\F^V$
+(up to translation). In particular, the same conclusion holds
+if $Q$ has no two assignments at Hamming distance one.
+\end{theorem}
+\begin{proof}
+Injectivity and the full-fiber property imply that every feasible
+fiber is a singleton. If a leaf $\ell$ has neighbor $v$ and
+$v=0$ in a satisfying assignment, flipping $\ell$ changes no
+edge feature. This gives another satisfying assignment in the
+same fiber, a contradiction. Therefore every $v\in K$ equals
+$1$ in every satisfying assignment.
+
+Add the equations $x_v+1=0$ for $v\in K$ and substitute $1$ for
+these coordinates in the original equations. Restoring the pins gives
+exactly the original solution relation~$Q$. Because every edge meets $K$,
+all product terms become constants or linear terms. The
+resulting system, together with the pins, is affine linear, and
+its solution relation is empty or affine.
+
+Finally, a non-singleton feasible fiber contains a Hamming-distance-one
+pair by Lemma~\ref{lem:fiber}. If the solution relation has no such pair,
+its edge-product map is injective on that relation. The first part of
+the proof then applies.
+\end{proof}
+
+\begin{lemma}[Small forests]\label{lem:forests}
+If $G$ is a forest with no simple path on six vertices, the
+neighbors of its leaves form a vertex cover. In particular this
+holds when every component has at most five vertices.
+\end{lemma}
+\begin{proof}
+Suppose an edge $uv$ has neither endpoint in $K$. Neither
+endpoint can be a leaf: if, for instance, $u$ were a leaf, then
+$v\in K$. Choose $a\ne v$ adjacent to $u$ and $b\ne u$ adjacent
+to $v$. Since $u,v\notin K$, neither $a$ nor $b$ is a leaf.
+Choose $c\ne u$ adjacent to $a$ and $d\ne v$ adjacent to $b$.
+Acyclicity makes the six vertices distinct, giving the path
+$c,a,u,v,b,d$, a contradiction.
+\end{proof}
+
+\begin{definition}[Parsimonious coordinate-projection extension]
+A relation $Q\subseteq\{0,1\}^Y$ extends $S\subseteq\{0,1\}^X$
+parsimoniously by coordinate projection if there is a specified
+subset $X'\subseteq Y$ in bijection with $X$ such that the
+coordinate projection $Q\to S$ induced by this bijection is
+bijective. Thus every member of $S$ has exactly one extension
+to a member of $Q$, and no other projected assignments occur.
+\end{definition}
+
+\begin{theorem}[Sharp six-vertex forest threshold]\label{thm:threshold}
+The following assertions hold.
+\begin{enumerate}
+\item If $S$ is a nonaffine, nonempty Boolean relation having
+  no Hamming-distance-one pair, it has no parsimonious
+  coordinate-projection extension by a pure-product system
+  supported on a forest without a six-vertex path.
+\item Every quadratic Boolean solution relation has a
+  parsimonious coordinate-projection extension supported on
+  a subgraph of disjoint six-vertex paths. Consequently six
+  is the minimum component-size bound for a class of pure-product
+  forest systems to admit such extensions of \emph{all} quadratic
+  Boolean solution relations.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+Suppose $Q$ is a parsimonious extension of a relation $S$ as in
+part 1. If two members of $Q$ differed in exactly one coordinate,
+then either their projected assignments in $S$ would differ in
+exactly one coordinate, or their projected assignments would be
+equal. The first case contradicts the hypothesis on $S$; in the
+second case unique extension is violated. Hence $Q$ has no
+Hamming-distance-one pair. Theorem~\ref{thm:affine} and
+Lemma~\ref{lem:forests} imply that $Q$ is affine; its coordinate
+projection $S$ must then be affine, a contradiction.
+
+To witness failure of universality for component-size bounds at
+most five, take the quadratic system on three coordinates
+\begin{equation}\label{eq:onehot}
+  1+x_1+x_2+x_3=0,\qquad x_ix_j=0\ (1\leq i<j\leq 3).
+\end{equation}
+Its solution relation $\{100,010,001\}$ is nonaffine (it has
+three elements) and has no Hamming-distance-one pair. Part 1
+excludes every parsimonious coordinate-projection lift supported
+on forests with components of size at most five. Part 2's
+sufficiency is the $P_6$ construction of
+Theorem~\ref{thm:compiler}, establishing sharpness.
+\end{proof}
+
+\begin{remark}[Logical scope]
+The obstruction applies to pure-product systems without linear
+terms, not to the linear-allowed systems of
+Proposition~\ref{prop:matching}, whose threshold is two.
+It is not a statement that all $P_4$- or
+$P_5$-supported systems are affine. For example, $xy=0$ on a
+single edge has three solutions. Its feature map is not injective.
+Nor does Theorem~\ref{thm:threshold} exclude non-parsimonious
+existential reductions or encodings using nonlinear decoding in
+place of coordinate projection. The one-hot witness rules out
+unique extension even if the auxiliary coordinates compute
+arbitrary Boolean functions of the original coordinates.
+\end{remark}
+
+\section{Other semantic representation measures}\label{sec:other}
+
+The proof of Theorem~\ref{thm:identity} separates a semantic
+phenomenon from the specific ANF overhead. A relation cost, denoted
+by $\kappa$, is \emph{contraction monotone} if relabeling does not
+change it and specialization of a relation obtained by replacing
+coordinates by constants or identifying coordinates cannot increase
+it. More explicitly, for any substitution map
+$\sigma:\{0,1\}^W\to\{0,1\}^V$ with each output coordinate either
+constant or an input coordinate, require
+$\kappa(\sigma^{-1}(Q))\leq\kappa(Q)$ whenever $W$ consists of
+the retained representatives (in particular no extra coordinates
+are introduced by this condition). Define $\opt_\kappa$ as the
+optimal peak in Definition~\ref{def:peak}, using the cost $\kappa$
+in place of the intrinsic ANF cost $\mu$.
+
+\begin{proposition}[Measure-independent identity]\label{prop:measure}
+For any finite, contraction-monotone semantic cost,
+\[
+   \opt_\kappa(\C(S))=\max\{\opt_\kappa(S),\kappa(\C(S))\}.
+\]
+\end{proposition}
+\begin{proof}
+The semantic projection assertion in Lemma~\ref{lem:cut}
+holds independently of the cost. Its lower inequality follows
+from contraction monotonicity. Redundant-coordinate deletion
+is the same specialization in Lemma~\ref{lem:redun}.
+Consequently the last-copy ordering lower bound and the
+redundant-deletion-first order upper bound in
+Theorem~\ref{thm:identity} give the stated equality.
+\end{proof}
+
+For several standard measures, substitution contracts or preserves
+each represented object. The initial lift can also be represented
+by adjoining equality and pin constraints. Table~\ref{tab:measures}
+lists precise costs, where $g=|\{i:|G_i|\geq2\}|$.
+
+\begin{table}[ht]
+\centering
+\caption{Extensions of the exact peak identity. Overhead bounds are on
+$\kappa(\C(S))-\kappa(S)$ under the stated conventions, not on runtime.}
+\label{tab:measures}
+\begin{tabular}{@{}p{0.55\linewidth}p{0.36\linewidth}@{}}
+\toprule
+Semantic cost $\kappa$ & Upper bound on initial overhead\\
+\midrule
+Aggregate positive ANF term occurrences & $2D+2\,\ind_{a>0}$\\
+Distinct positive ANF monomials in a system & $D+g+2\,\ind_{a>0}$\\
+XOR sums of products of mixed literals, aggregate terms &
+$2D+2\,\ind_{a>0}$\\
+CNF number of clauses & $2D+a$\\
+CNF total literal occurrences & $4D+a$\\
+General Boolean formula or circuit gate count & $6D+a$\\
+DNF number of terms & No polynomial bound in $D+a$ alone\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+To justify these entries, identification maps a nonzero positive
+monomial to at most one positive monomial; this also bounds the
+size of the union of supports over all equations. The extra equality
+equations use at most $D+g$ distinct linear monomials and the pin
+equation adds at most two more. For products of mixed literals
+(in an XOR sum, without expansion into positive ANF), repeated
+literals contract and opposite literals annihilate the product.
+In CNF or DNF, substitution simplifies clauses or terms, never
+increasing their number or total literal occurrences. Each equality
+requires two binary clauses in CNF and each pin one unit clause.
+
+For formulas and circuits, take the Boolean characteristic function
+of a relation, use the basis $\{\land,\lor,\neg\}$ with
+fan-in two for $\land,\lor$, and count gates (input labels and
+constants cost zero). Substitution changes input labels to
+representatives or constants without new gates. The equality of
+two variables has a formula with five gates, and conjoining it
+costs one more; conjoining a pinned input costs at most one gate.
+For formulas that count leaves too, a linear bound with different
+constants follows. These arguments require the specified unrestricted
+formula or circuit class; they do not automatically apply to
+structured sublanguages.
+
+\begin{proposition}[Exponential DNF inflation]\label{prop:dnf}
+For both concrete pure-product lifts of Theorem~\ref{thm:compiler}, there
+is a family with original optimal DNF term peak $1$ and lifted
+optimal DNF term peak $2^k$, with $D+a=O(k)$.
+\end{proposition}
+\begin{proof}
+On coordinates $s,t,x_1,\ldots,x_k$, use the quadratic system
+\[
+    s=0,\quad t=0,\qquad sx_i=0,\quad tx_i=0
+       \quad(1\leq i\leq k).
+\]
+The original relation is one cube (the $x_i$ are free), and
+every projection is also one nonempty cube. Hence its DNF peak
+is one. In the term-occurrence lift, each $x_i$ has two copies.
+Every satisfiable DNF term in a defining DNF must be an implicant
+of the lifted relation. It must fix both copies of each free
+logical bit to a common value: otherwise a choice making that pair
+unequal lies within the term. Thus each nonempty term covers at
+most one lifted assignment, because all other coordinates are
+fixed. There are $2^k$ lifted assignments, and the DNF of their
+point indicators uses exactly $2^k$ terms. Proposition~\ref{prop:measure}
+applies to DNF, so its lifted optimal peak is exactly $2^k$.
+The linear count of auxiliary coordinates follows directly from
+Table~\ref{tab:counts}.
+\end{proof}
+
+The exact identity persists for DNF, but preservation up to
+additive linear size does not. In fact the identity exposes, rather
+than prevents, the exponential initial-cost penalty. Thus
+Proposition~\ref{prop:measure} is a conditional preservation
+statement in the sense that low overhead depends on the target
+language's ability to conjoin equalities and pins cheaply. The
+identity itself never promises compression or manageable sizes
+across arbitrary languages.
+
+\section{Finite verification and reproducibility}\label{sec:experiments}
+
+The mathematical claims above do not depend on finite computation.
+Nevertheless, we provide executable verification at three levels:
+full or sampled truth-table validation of the lifts, exact
+small-relation optimization, and exhaustive small-graph enumeration.
+All programs use the Python standard library or C++17. The archive
+includes source, commands and execution logs.
+
+\subsection{Computing the exact intrinsic cost for small relations}
+Let $B=\{0,1\}^X\setminus S$. A nonzero polynomial equation can
+appear in an exact defining system only if its truth support
+$E_f=\{x:f(x)=1\}$ is contained in $B$. Conversely, for each
+nonempty subset $E\subseteq B$ there is exactly one canonical
+ANF polynomial $1_E$ with this support. Therefore the intrinsic
+cost is exactly the weighted set-cover optimum
+\begin{equation}\label{eq:setcover}
+ \mu(S)=\min\left\{
+       \sum_{E\in\mathcal E}\wt(1_E):
+       \mathcal E\subseteq 2^B\setminus\{\varnothing\},\ 
+       \bigcup_{E\in\mathcal E}E=B\right\}.
+\end{equation}
+Repeated equations cannot improve an optimum, and an empty
+cover is permitted for $B=\varnothing$. We compute weights by
+the Boolean M\"obius transform. A witnessed upper cost is
+obtained from the complement indicator or a greedy cover
+completed by an indicator of uncovered points. To test for a
+strict improvement, it is sufficient to enumerate equations of
+cost strictly less than the upper bound, and recursively cover an
+uncovered point with one such equation while tracking the remaining
+budget. This search is exact: any improving cover has an equation
+covering the selected point, and every nonzero equation has
+positive cost. The search is exponential and intended only for
+small finite instances.
+
+For a relation on $X$, the minimax computation uses the recurrence
+\[
+ B_S(\varnothing)=\mu(S_{\varnothing}),\quad
+ B_S(T)=\max\left\{\mu(S_T),
+    \min_{i\in T} B_S(T\setminus\{i\})\right\}
+       \quad(T\ne\varnothing).
+\]
+Thus $B_S(X)=\opt(S)$. This recurrence enumerates the retained
+subsets rather than approximating an elimination strategy.
+A second oracle for $n\leq3$ calculates ANF weights by direct
+parity over subassignments and uses bottom-up weighted-cover
+dynamic programming; it provides a separate check of the
+minimum-cost implementation.
+
+\begin{table}[ht]
+\centering
+\caption{Executed finite checks in the reproducibility repository.
+Counts are recorded execution results, not independent referee
+certification or universal proof by enumeration.}
+\label{tab:tests}
+\begin{tabular}{@{}p{0.70\linewidth}r@{}}
+\toprule
+Check & Count\\
+\midrule
+Pure-product input lifts (both modes) & 76\\
+Complete lifted truth tables & 59\\
+Retained-cut assignment comparisons & 427,662\\
+Cut checks (pure-lift semantics) & 4,220\\
+Random-order prefixes & 21,360\\
+Exact minimum-peak pairs (selected small lifts) & 341\\
+Exact cut sandwich comparisons & 5,280\\
+Redundant-deletion monotonicity tests & 3,408\\
+Independent cost-oracle comparisons, all relations on 0--3 bits & 278\\
+Labelled simple graphs, total order 0--6 & 33,868\\
+Attainable edge fibers, total order 0--6 & 1,111,759\\
+Labelled forests, total order 1--5 & 339\\
+Pairs of forests and affine feature sets & 45,898\\
+Pairs with injective feature map & 10,953\\
+Pairs without Hamming-distance-one solution pairs & 7,587\\
+Linear-allowed matching lifts, complete truth tables & 158\\
+Matching-lift assignment checks & 7,731\\
+Pure-lift zero-equation, determinism and size cases & 16\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Results and limits of the computational checks}
+Table~\ref{tab:tests} summarizes the reported tests. The pure-lift suite
+contains contradictions, free coordinates and small random canonical
+quadratic inputs, with a fixed seed; it enumerates complete truth
+tables for small lifts and samples assignments or cuts for larger
+lifts. It does not compute all their intrinsic minima. The exact
+optimizer instead checks every relation on one to three bits for
+specified copy patterns, and selected lifts on up to six coordinates.
+It checks the exact identity and the sandwich at each retained cut,
+as well as every redundant deletion in those cases. The independent
+oracle agrees on all 278 tested relations.
+
+For the graph checks, direct enumeration groups all assignments by
+their edge vectors and compares forced-coordinate sets to
+Lemma~\ref{lem:fiber}. Adjacent observable-zero thresholds agree
+with Proposition~\ref{prop:adjzeros}. Independently, for each
+labelled forest on one to five vertices, every affine set of edge
+features, including the empty set, is constructed by enumerating
+linear subspaces and their cosets. Relations with injective
+edge-product maps and those without adjacent solutions all satisfy
+Theorem~\ref{thm:affine}. Among injective-map cases, 3,366
+have adjacent solutions; this is consistent with injectivity
+being the weaker hypothesis. As a direct lift check of the
+one-hot witness \eqref{eq:onehot}, the cycle and path lifts have
+21 and 27 coordinates, respectively; all one-bit flips of the
+three coherent satisfying assignments fail in both lifts.
+The linear-allowed baseline is separately tested on every
+single canonical quadratic-or-lower equation on at most three
+coordinates and selected multi-equation inputs. It verifies the
+matching support, occurrence and exact size counts, and every
+assignment of the lifted truth table. Regression cases for both
+pure-product lifts check deletion of zero equations, repeated
+equations, unused variables, and determinism of the supplied encoding.
+The enumeration programs compute counts from their loops and assert
+mathematical properties or explicit test fixtures; they never read
+the expected-count manifest. A separate post-run checker compares
+fresh logs with recorded counts only after the computations finish.
+The source and raw logs are supplied so these author-reported
+observations can be independently checked. Full proofs, rather
+than these finite checks, establish the unbounded quantifiers.
+
+\section{Related work, limitations and open problems}\label{sec:discussion}
+
+\paragraph{Elimination and compilation.}
+Bucket elimination \cite{dechter} gives a structural analysis of
+an elimination procedure through its induced width. The intrinsic
+ANF cost, denoted by $\mu$, is minimized over all exact systems on
+a projection, so neither
+a particular bucket algorithm nor a prescribed factorization
+controls the cost. Finite-field quantifier elimination
+\cite{gao} proves equivalence of projected varieties and
+elimination ideals, and PolyBoRi \cite{polybori} develops efficient
+data structures for Boolean polynomial computations. Neither
+framework is assumed to produce a minimal ANF defining system.
+Knowledge compilation \cite{darwiche} distinguishes succinctness
+of representation languages from the transformations they support.
+Our comparison of the identity for different languages is consistent
+with that distinction: cheap substitution alone does not imply
+cheap conjunction with equality.
+
+\paragraph{Constraint reductions and uniqueness.}
+Copying variables and equating copies is a standard tool for
+bounded-occurrence reductions \cite{tovey}. The elementary peak
+identity does not assert novelty for that technique itself. The
+linear-allowed baseline in Proposition~\ref{prop:matching} is
+precisely the direct variable-splitting construction. The
+pure-product threshold concerns the additional no-singleton-feature
+restriction, not ordinary quadratic representations. Weak bases
+and unique primitive-positive definitions are studied in
+\cite{lagerkvist,nordh}, with attention to fine-grained expressibility
+and the role of precisely one auxiliary extension. Solution-space
+graphs under single-variable flips are studied by Gopalan
+et al.\ \cite{gopalan}. The specific structural restriction in
+this paper is the quadratic \emph{monomial} graph, not the
+primal graph of a bounded-arity constraint language. The
+six-vertex obstruction follows from singleton edge-product
+fibers and a vertex cover of neighbors of leaves, and the
+positive construction preserves the semantic minimax invariant
+via an exact copy-and-pin lift. These are the precise statements
+to compare against the established literature. A comprehensive
+priority claim is not made.
+
+\paragraph{Open questions.}
+The sharp threshold concerns \emph{parsimonious coordinate
+projection}. It is open here whether nonunique extensions
+supported on $P_4$ or $P_5$ components can give a comparably
+strong all-order transfer. The question cannot be settled
+merely by a satisfiability reduction or by locating a difficult
+selected cut. A second direction is to sharpen estimates for
+$\mu(\C(S))$, especially the worst-case overhead as a function
+of the copy groups. A third is to verify whether constrained
+representation languages (e.g., ordered or decomposable decision
+representations) admit the contraction monotonicity used in
+Proposition~\ref{prop:measure}, and to quantify equality overhead
+when they do.
+
+\paragraph{Computational complexity.}
+Corollary~\ref{cor:poly} is an equivalence between statements
+about a semantic representation-cost invariant for sparse
+quadratic systems, not between running times of arbitrary
+decision procedures. In particular, every unsatisfiable input has peak one, so this
+invariant does not measure refutation hardness. Neither the existence
+of a superpolynomial optimal-peak family nor a polynomial-time method for choosing
+minimum representations is established. Even if such a family
+were proved elsewhere, the conclusion would be a lower bound
+in the specified representation model. No separation of
+$\mathrm P$ and $\mathrm{NP}$ follows.
+
+\paragraph{Data and code availability.}
+The accompanying supplementary archive contains the complete
+\LaTeX{} source, all executable verification programs, a plain-text
+source listing, recorded logs, a reproduction script and a SHA-256
+manifest. The enumeration may be run without the expected-count file,
+and the count comparison is a separate optional verification step.
+No external data, proprietary solver or internet connection is
+needed to rerun the mathematical checks. The archive accompanies
+this manuscript. A public archival identifier has not yet been assigned;
+it will be supplied after deposit and before journal publication.
+
+\paragraph{Assistance disclosure.}
+Generative AI assisted with mathematical exploration, proof drafting,
+computational materials and manuscript preparation.
+
+\begin{thebibliography}{99}
+\small
+\bibitem{polybori}
+M.~Brickenstein and A.~Dreyer.
+PolyBoRi: A framework for Gr\"obner-basis computations with Boolean polynomials.
+\emph{Journal of Symbolic Computation}, 44(9):1326--1345, 2009.
+\doi{10.1016/j.jsc.2008.02.017}.
+
+\bibitem{darwiche}
+A.~Darwiche and P.~Marquis.
+A knowledge compilation map.
+\emph{Journal of Artificial Intelligence Research}, 17:229--264, 2002.
+\doi{10.1613/jair.989}.
+
+\bibitem{dechter}
+R.~Dechter.
+Bucket elimination: A unifying framework for reasoning.
+\emph{Artificial Intelligence}, 113(1--2):41--85, 1999.
+\doi{10.1016/S0004-3702(99)00059-4}.
+
+\bibitem{gao}
+S.~Gao, A.~Platzer, and E.~M.~Clarke.
+Quantifier elimination over finite fields with Gr\"obner bases.
+In \emph{Algebraic Informatics (CAI 2011)}, LNCS 6742,
+pp.~140--157. Springer, 2011.
+\doi{10.1007/978-3-642-21493-6_9}.
+
+\bibitem{gopalan}
+P.~Gopalan, P.~G.~Kolaitis, E.~Maneva, and C.~H.~Papadimitriou.
+The connectivity of Boolean satisfiability: Computational and structural dichotomies.
+\emph{SIAM Journal on Computing}, 38(6):2330--2355, 2009.
+\doi{10.1137/07070440X}.
+
+\bibitem{lagerkvist}
+V.~Lagerkvist.
+Weak bases of Boolean co-clones.
+\emph{Information Processing Letters}, 114(9):462--468, 2014.
+\doi{10.1016/j.ipl.2014.03.011}.
+
+\bibitem{nordh}
+V.~Lagerkvist and G.~Nordh.
+On the strength of uniqueness quantification in primitive positive formulas.
+In \emph{MFCS 2019}, LIPIcs 138, article 36, pp.~36:1--36:15.
+Schloss Dagstuhl, 2019.
+\doi{10.4230/LIPIcs.MFCS.2019.36}.
+
+\bibitem{tovey}
+C.~A.~Tovey.
+A simplified NP-complete satisfiability problem.
+\emph{Discrete Applied Mathematics}, 8(1):85--89, 1984.
+\doi{10.1016/0166-218X(84)90081-7}.
+\end{thebibliography}
+\end{document}

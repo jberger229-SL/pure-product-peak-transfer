@@ -1,0 +1,47 @@
+{
+  "exact_copy": {
+    "cut_sandwiches": 5280,
+    "redundant_deletion_checks": 3408,
+    "exact_peak_pairs": 341
+  },
+  "forest": {
+    "forests": 339,
+    "affine_feature_systems": 45898,
+    "no_adjacent_solution_systems": 7587
+  },
+  "compiler": {
+    "full_truth_table_systems": 59,
+    "full_truth_table_assignments": 44032,
+    "cut_assignment_checks": 427662,
+    "cut_checks": 4220,
+    "ordered_prefixes": 21360,
+    "systems": 76,
+    "max_C4_variables": 23,
+    "max_C4_component": 4,
+    "max_P6_variables": 33,
+    "max_P6_component": 6,
+    "large_full_assignment_samples": 3400
+  },
+  "observability": {
+    "graphs": 33868,
+    "fibers": 1111759,
+    "bit_observability_checks": 6654297,
+    "adjacent_determined_zero_pairs": 935749,
+    "forest_pairs": 360,
+    "minimum_component_general": 4,
+    "minimum_component_forest": 6
+  },
+  "injective": {
+    "forests": 339,
+    "systems": 45898,
+    "injective": 10953,
+    "injective_with_adjacent": 3366
+  },
+  "oracle_relations": 278,
+  "linear_baseline": {
+    "matching_systems": 158,
+    "matching_truth_assignments": 7731,
+    "pure_coherent_assignments": 90,
+    "pure_preprocessing_size_cases": 16
+  }
+}

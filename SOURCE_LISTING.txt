@@ -1,0 +1,762 @@
+
+========================================================================
+code/check_logs.py
+========================================================================
+"""Verify key counts in fresh logs (runtime/cache details are not compared)."""
+import ast
+import json
+import re
+import sys
+from pathlib import Path
+
+def dict_after(text,prefix):
+    line=next(line for line in text.splitlines() if line.startswith(prefix))
+    part=line[len(prefix):]
+    # Dictionary literal has integers only and no nested braces.
+    return ast.literal_eval(part[:part.index('}')+1])
+
+def main():
+    loc=Path(sys.argv[1])
+    expected=json.loads((Path(__file__).resolve().parent.parent/'results'/'expected_counts.json').read_text())
+    a=(loc/'independent_audit.log').read_text()
+    p=(loc/'pure_product_peak_transfer.log').read_text()
+    o=(loc/'product_feature_observability.log').read_text()
+    r=(loc/'referee_checks.log').read_text()
+    l=(loc/'linear_baseline.log').read_text()
+    got={
+        'exact_copy':dict_after(a,'copy/pin exact intrinsic cost audit '),
+        'forest':dict_after(a,'forest affine obstruction '),
+        'compiler':dict_after(p,'pure product transfer audits '),
+        'observability':{
+            **{k:int(v) for k,v in re.findall(r'(\w+)=(-?\d+)',o.splitlines()[0])},
+            **{k:int(v) for k,v in re.findall(r'(minimum_component_\w+)=(-?\d+)',o)}
+        },
+        'injective':dict_after(r,'injective-feature affine check: '),
+        'linear_baseline':dict_after(l,'linear baseline and preprocessing: '),
+        'oracle_relations':int(re.search(r'independent exact-cost oracle: relations=(\d+)',r)[1]),
+    }
+    assert got==expected, (got,expected)
+    print('Expected count manifest verified.')
+
+if __name__=='__main__':main()
+
+========================================================================
+code/independent_audit.py
+========================================================================
+"""Stdlib exact finite audit for copy/pin transfer and forest obstruction.
+Run python independent_audit.py. Integer truth masks; bit x indexes assignment x.
+"""
+from itertools import combinations,product
+from functools import lru_cache
+from collections import Counter
+
+def full(n): return (1<<(1<<n))-1
+
+def mobius(mask,n):
+    for i in range(n):
+        for x in range(1<<n):
+            if x>>i&1 and mask>>(x^(1<<i))&1: mask ^= 1<<x
+    return mask
+
+@lru_cache(None)
+def mon_truth(n):
+    return tuple(sum(1<<x for x in range(1<<n) if x&m==m) for m in range(1<<n))
+
+@lru_cache(None)
+def candidates(n,maxweight):
+    # Enumerate the actual equations, not just input quadratic equations.
+    if n<=4:
+        return tuple((p,mobius(p,n).bit_count()) for p in range(1,full(n)+1)
+                     if mobius(p,n).bit_count()<=maxweight)
+    out=[]
+    for k in range(1,maxweight+1):
+        for terms in combinations(mon_truth(n),k):
+            p=0
+            for t in terms:p^=t
+            out.append((p,k))
+    return tuple(out)
+
+@lru_cache(None)
+def minimum(n,S):
+    B=full(n)^S
+    if B==0:return 0
+    if S==0:return 1
+    cap=mobius(B,n).bit_count()
+    # Independent greedy explicit upper certificate; remaining uncovered
+    # points are covered by their single characteristic polynomial.
+    equations=([(p,mobius(p,n).bit_count()) for p in submasks(B) if p] if n<=4
+               else [(p,w) for p,w in candidates(n,2) if not p&S])
+    left=B;c=0
+    while left and equations:
+        p,w=max(equations,key=lambda pw:(pw[0]&left).bit_count()/pw[1])
+        if not p&left:break
+        left&=~p;c+=w
+    cap=min(cap,c+mobius(left,n).bit_count())
+    if cap==1:return 1
+    # It suffices to consider equations of cost < a witnessed upper bound.
+    if n<=4:
+        good=[(p,mobius(p,n).bit_count()) for p in submasks(B) if p and mobius(p,n).bit_count()<cap]
+    else:
+        good=[(p,w) for p,w in candidates(n,cap-1) if not p&S]
+    bybit={i:[] for i in range(1<<n) if B>>i&1}
+    for p,w in good:
+        for i in bybit:
+            if p>>i&1:bybit[i].append((p,w))
+    for l in bybit.values():l.sort(key=lambda pw:pw[1])
+    @lru_cache(None)
+    def improve(left,budget):
+        if not left:return 0
+        if budget<=0:return None
+        bit=min((i for i in bybit if left>>i&1),key=lambda i:len(bybit[i]))
+        best=None
+        for p,w in bybit[bit]:
+            if w>budget:break
+            q=improve(left&~p,budget-w)
+            if q is not None:
+                best=w+q;budget=best-1
+        return best
+    ans=improve(B,cap-1)
+    return cap if ans is None else ans
+
+def submasks(B):
+    p=B
+    while True:
+        yield p
+        if not p:break
+        p=(p-1)&B
+
+def project(n,S,T):
+    ids=[i for i in range(n) if T>>i&1]
+    ans=0
+    for x in range(1<<n):
+        if S>>x&1:
+            y=sum(((x>>i)&1)<<j for j,i in enumerate(ids));ans|=1<<y
+    return ans
+
+def lift(n,S,coords):
+    # coords -1 are pins; all others are raw group labels.
+    out=0
+    for x in range(1<<n):
+        if S>>x&1:
+            y=sum((1 if i<0 else (x>>i)&1)<<j for j,i in enumerate(coords))
+            out|=1<<y
+    return out
+
+def peak(n,S,cost):
+    @lru_cache(None)
+    def dp(T):
+        a=cost(T)
+        if not T:return a
+        return max(a,min(dp(T^(1<<i)) for i in range(n) if T>>i&1))
+    return dp((1<<n)-1)
+
+def audit_copies():
+    counts=Counter();maxgap=0;sharp=None
+    jobs=[]
+    for n in range(1,4):
+        patterns=[tuple(range(n))+(0,)] 
+        if n<=2:patterns += [tuple(range(n))+(-1,),tuple(range(n))+(0,-1),tuple(range(n))+(-1,-1)]
+        for S in range(full(n)+1):
+            for coords in patterns:jobs.append((n,S,coords))
+    # Actual term-block coordinate types, including six-vertex construction.
+    jobs += [(2,S,(0,1,-1,-1,-1,-1)) for S in (7,8,15,0)]
+    jobs += [(2,9,(0,1,-1,-1,-1,-1))]
+    for n,S,coords in jobs:
+        N=len(coords);L=lift(n,S,coords);base={}
+        for R in range(1<<n):base[R]=minimum(R.bit_count(),project(n,S,R))
+        lc={}
+        for T in range(1<<N):
+            live=[coords[j] for j in range(N) if T>>j&1]
+            R=sum(1<<i for i in set(live) if i>=0)
+            d=sum(i>=0 for i in live)-R.bit_count();a=live.count(-1)
+            cap=base[R]+2*d+2*(a>0)
+            # On empty relations the cap remains >=1.
+            lc[T]=minimum(T.bit_count(),project(N,L,T))
+            assert base[R]<=lc[T]<=cap,(n,S,coords,T,base[R],lc[T],cap)
+            counts['cut_sandwiches']+=1
+        p=peak(n,S,base.__getitem__);q=peak(N,L,lc.__getitem__)
+        d=sum(i>=0 for i in coords)-n;a=coords.count(-1)
+        assert p<=q<=p+2*d+2*(a>0)
+        assert q==max(p,lc[(1<<N)-1]),(n,S,coords,p,q)
+        for T in range(1<<N):
+            for i in range(N):
+                if T>>i&1 and (coords[i]<0 or any(j!=i and T>>j&1 and coords[j]==coords[i] for j in range(N))):
+                    assert lc[T^(1<<i)]<=lc[T]
+                    counts['redundant_deletion_checks']+=1
+        counts['exact_peak_pairs']+=1
+        if q-p>maxgap:maxgap=q-p;sharp=(n,S,coords,p,q)
+    print('copy/pin exact intrinsic cost audit',dict(counts),'max peak gap',maxgap,'witness',sharp)
+    print('minimum cache',minimum.cache_info())
+
+@lru_cache(None)
+def affine_sets(m):
+    # All linear subspaces by closure under adding a single vector, then all cosets.
+    V=1<<m;spaces={frozenset([0])};todo=list(spaces)
+    while todo:
+        W=todo.pop()
+        for v in range(V):
+            if v not in W:
+                U=W|frozenset(w^v for w in W)
+                if U not in spaces:spaces.add(U);todo.append(U)
+    return {frozenset(w^v for w in W) for W in spaces for v in range(V)}|{frozenset()}
+
+def is_affine(xs):
+    if not xs:return True
+    a=min(xs);W={x^a for x in xs}
+    return all(x^y in W for x in W for y in W)
+
+def forest_audit():
+    ct=Counter()
+    for n in range(1,6):
+        E=list(combinations(range(n),2))
+        for g in range(1<<len(E)):
+            es=[e for i,e in enumerate(E) if g>>i&1]
+            parent=list(range(n))
+            def find(u):
+                while parent[u]!=u:u=parent[u]
+                return u
+            for u,v in es:
+                a,b=find(u),find(v)
+                if a==b:break
+                parent[a]=b
+            else:
+                ct['forests']+=1;m=len(es)
+                z=[sum(1<<i for i,(u,v) in enumerate(es) if (x>>u&1) and (x>>v&1)) for x in range(1<<n)]
+                deg=[0]*n
+                for u,v in es:deg[u]+=1;deg[v]+=1
+                K={v for u,v in es if deg[u]==1}|{u for u,v in es if deg[v]==1}
+                assert all(u in K or v in K for u,v in es)
+                for A in affine_sets(m):
+                    S={x for x in range(1<<n) if z[x] in A}
+                    ct['affine_feature_systems']+=1
+                    independent=all((x^(1<<i)) not in S for x in S for i in range(n))
+                    if independent:
+                        ct['no_adjacent_solution_systems']+=1
+                        assert is_affine(S)
+                        assert all(all(x>>i&1 for i in K) for x in S)
+    # Explicit pairwise-full quadratic no-distance-one witness on 5 bits.
+    S={x for x in range(32) if ((x&1)*((x>>1)&1))==(((x>>2)&1)*((x>>3)&1)) and x.bit_count()%2==0}
+    assert len(S)==10 and not is_affine(S)
+    assert all((x^(1<<i)) not in S for x in S for i in range(5))
+    assert all({((x>>i)&1,(x>>j)&1) for x in S}==set(product(range(2),repeat=2)) for i,j in combinations(range(5),2))
+    print('forest affine obstruction',dict(ct),'witness',sorted(S))
+
+if __name__=='__main__':
+    audit_copies();forest_audit()
+
+========================================================================
+code/linear_baseline.py
+========================================================================
+"""Linear-allowed matching-support baseline and preprocessing regression tests."""
+from collections import Counter
+from itertools import combinations
+from pure_product_peak_transfer import lift, sat, extension
+
+def mixed_lift(n,F):
+    """Split every nonconstant occurrence; use linear equality chains."""
+    groups=[[] for _ in range(n)]
+    N=0
+    H=[]
+    for eq in F:
+        if not eq:
+            continue
+        q=set()
+        for m in sorted(eq):
+            assert 0<=m<1<<n and m.bit_count()<=2
+            reps=[]
+            for i in range(n):
+                if m>>i&1:
+                    reps.append(N)
+                    groups[i].append(N)
+                    N+=1
+            q.add(sum(1<<j for j in reps)) # constant if reps is empty
+        H.append(frozenset(q))
+    for g in groups:
+        if not g:
+            g.append(N)
+            N+=1
+        for u,v in zip(g,g[1:]):
+            H.append(frozenset((1<<u,1<<v)))
+    return N,groups,H
+
+def sizes(n,F):
+    m=Counter(t.bit_count() for eq in F for t in eq)
+    used={i for eq in F for t in eq for i in range(n) if t>>i&1}
+    return m[0],m[1],m[2],len(used)
+
+def run():
+    counts=Counter()
+    jobs=[]
+    # All single canonical quadratic-or-lower equations on <=3 bits.
+    for n in range(4):
+        terms=[0]+[1<<i for i in range(n)]
+        terms += [(1<<u)|(1<<v) for u,v in combinations(range(n),2)]
+        for mask in range(1<<len(terms)):
+            jobs.append((n,[{t for j,t in enumerate(terms) if mask>>j&1}]))
+    # Repeated and zero equations, unused variables, and contradiction.
+    extra=[(0,[set(),{0}]),(3,[set()]),(3,[]),(2,[{3},{3}]),
+           (2,[{1,2,0},set(),{1,2,0}]),(3,[{0,1,2,4},{3},{5},{6}]),
+           (3,[{3},{4,0},set()]),(2,[{1},{0,1}])]
+    jobs+=extra
+    for n,F in jobs:
+        N,groups,H=mixed_lift(n,F)
+        m0,m1,m2,r=sizes(n,F)
+        D=m1+2*m2-r
+        assert N==m1+2*m2+n-r
+        assert sum(map(len,H))==m0+m1+m2+2*D
+        occ=Counter()
+        edges=set()
+        for eq in H:
+            occ.update({i for t in eq for i in range(N) if t>>i&1})
+            edges.update(t for t in eq if t.bit_count()==2)
+        assert max(occ.values(),default=0)<=3
+        degrees=Counter(i for t in edges for i in range(N) if t>>i&1)
+        assert max(degrees.values(),default=0)<=1
+        expected={extension(x,groups,[]) for x in range(1<<n) if sat(F,x)}
+        observed={y for y in range(1<<N) if sat(H,y)}
+        assert observed==expected
+        counts['matching_systems']+=1
+        counts['matching_truth_assignments']+=1<<N
+    for n,F in extra:
+        nozero=[eq for eq in F if eq]
+        withzero=[set()]+F+[set()]
+        m0,m1,m2,r=sizes(n,F)
+        D=m1+2*m2-r
+        for mode in ('C4','P6'):
+            a=lift(n,F,mode)
+            assert a==lift(n,nozero,mode)==lift(n,withzero,mode)
+            N,groups,pins,H,_=a
+            assert N==(4 if mode=='C4' else 6)*m2+3*m1+n-r
+            assert sum(map(len,H))==m0+5*m1+(7 if mode=='C4' else 9)*m2-2*r
+            assert sum(len(g)-1 for g in groups)==D
+            assert all(H)
+            # Check all coherent assignments, including the nonsolutions.
+            for x in range(1<<n):
+                assert sat(H,extension(x,groups,pins))==sat(F,x)
+                counts['pure_coherent_assignments']+=1
+            counts['pure_preprocessing_size_cases']+=1
+    print('linear baseline and preprocessing:',dict(counts))
+
+if __name__=='__main__':
+    run()
+
+========================================================================
+code/pure_product_peak_transfer.py
+========================================================================
+"""Exact copy/pin conversion to pure C4 or P6 support; all-cut audits."""
+from itertools import product,combinations
+from collections import Counter,defaultdict
+from random import Random
+from time import monotonic
+
+def sat(ps,x):
+    return all(sum((a&x)==a for a in p)%2==0 for p in ps)
+def mobius(vals,n):
+    a=list(vals)
+    for i in range(n):
+        for j in range(1<<n):
+            if j>>i&1:a[j]^=a[j^(1<<i)]
+    return [j for j,v in enumerate(a) if v]
+def lift(n,F,mode):
+    # The ordered input list is fixed; zero equations are dropped.
+    # Within each equation, increasing integer monomial masks give a
+    # canonical scan order. Group chains follow allocation order.
+    if mode not in ('C4','P6'):
+        raise ValueError('mode must be C4 or P6')
+    if n<0:
+        raise ValueError('negative coordinate count')
+    groups=[[] for _ in range(n)];pins=[];ps=[];N=0;read={}
+    def alloc(k):
+        nonlocal N
+        a=list(range(N,N+k));N+=k;return a
+    def pin(a,b):
+        pins.extend([a,b]);ps.append(frozenset([0,(1<<a)|(1<<b)]))
+    def raw(x,u,a):
+        groups[x].append(u);read[u]=(1<<u)|(1<<a)
+    for f in F:
+        if not f:
+            continue
+        q=[]
+        for mon in sorted(f):
+            if mon<0 or mon>=1<<n:
+                raise ValueError('monomial mask outside coordinate set')
+            ids=[i for i in range(n) if mon>>i&1]
+            if len(ids)==0:q.append(0)
+            elif len(ids)==1:
+                u,a,b=alloc(3);pin(a,b);raw(ids[0],u,a);q.append(read[u])
+            elif len(ids)==2:
+                if mode=='C4':
+                    a,u,v,b=alloc(4);pin(a,b);raw(ids[0],u,a);raw(ids[1],v,b)
+                else:
+                    b,a,u,v,c,d=alloc(6);pin(a,b);pin(c,d);raw(ids[0],u,a);raw(ids[1],v,c)
+                q.append((1<<u)|(1<<v))
+            else:raise ValueError('not quadratic')
+        ps.append(frozenset(q))
+    for x,g in enumerate(groups):
+        if not g:
+            u=alloc(1)[0];g.append(u)
+        for a,b in zip(g,g[1:]):ps.append(frozenset([read[a],read[b]]))
+    assert all(mon==0 or mon.bit_count()==2 for p in ps for mon in p)
+    # independently verify support graph components and degrees.
+    adj=[set() for _ in range(N)];occ=Counter()
+    for f in ps:
+        occ.update({i for mon in f for i in range(N) if mon>>i&1})
+        for mon in f:
+            if not mon:continue
+            u=(mon&-mon).bit_length()-1;v=(mon^(1<<u)).bit_length()-1
+            adj[u].add(v);adj[v].add(u)
+    left=set(range(N));largest=0
+    while left:
+        u=min(left);left.remove(u);C=[u]
+        for u in C:
+            for v in adj[u]:
+                if v in left:left.remove(v);C.append(v)
+        largest=max(largest,len(C))
+        assert all(len(adj[u])<=2 for u in C)
+        if mode=='C4':
+            assert len(C)<=4
+            if sum(len(adj[u]) for u in C)==2*len(C):assert len(C)==4
+        else:
+            assert len(C)<=6 and sum(len(adj[u]) for u in C)==2*(len(C)-1)
+    assert max(occ.values(),default=0)<=4
+    return N,groups,pins,ps,largest
+
+def extension(x,groups,pins):
+    return sum(1<<i for i in pins)+sum(1<<u for i,g in enumerate(groups) if x>>i&1 for u in g)
+
+def cut_compile(n,basegood,R,groups,pins):
+    live=[i for i,g in enumerate(groups) if any(R>>u&1 for u in g)]
+    L=sum(1<<i for i in live)
+    B={x&L for x in basegood}
+    gs=[[u for u in groups[i] if R>>u&1] for i in live]
+    # one exact characteristic polynomial on logical projection, not necessarily minimum
+    ex=[sum((a>>j&1)<<i for j,i in enumerate(live)) not in B for a in range(1<<len(live))]
+    mono=mobius(ex,len(live));rep=[g[0] for g in gs]
+    f=frozenset(sum(1<<rep[j] for j in range(len(rep)) if a>>j&1) for a in mono)
+    ps=[f]
+    for g in gs:
+        for v in g[1:]:ps.append(frozenset([1<<g[0],1<<v]))
+    for i in pins:
+        if R>>i&1:ps.append(frozenset([0,1<<i]))
+    assert sum(map(len,ps))==len(mono)+2*(R.bit_count()-len(live))
+    # Independently substitute duplicate raw coordinates and pins into every formal polynomial.
+    rev={u:i for i,g in enumerate(groups) for u in g};pinset=set(pins);out=[]
+    for p in ps:
+        q=set()
+        for mon in p:
+            dest=0
+            for u in range(R.bit_length()):
+                if mon>>u&1 and u not in pinset:dest|=1<<rev[u]
+            if dest in q:q.remove(dest)
+            else:q.add(dest)
+        out.append(frozenset(q))
+    assert sum(map(len,out))<=sum(map(len,ps))
+    X=L
+    while True:
+        assert sat(out,X)==(X in B)
+        if not X:break
+        X=(X-1)&L
+    return ps,live,L
+
+def run():
+    rng=Random(20261231);ct=Counter();t=monotonic()
+    cases=[(2,[{3,0}]),(3,[{3,6}]),(2,[{1,2,0}]),(2,[{3},{1,0}]),(3,[{3,6,5}]),(2,[{1,0},{1}]),(3,[{0}]),(3,[])]
+    for _ in range(30):
+        n=rng.randrange(1,5);mon=[1<<i for i in range(n)]+[(1<<i)|(1<<j) for i,j in combinations(range(n),2)]
+        fs=[]
+        for j in range(rng.randrange(1,3)):
+            p=set(rng.sample(mon,rng.randrange(1,min(3,len(mon))+1)))
+            if rng.random()<.5:p.add(0)
+            fs.append(p)
+        cases.append((n,fs))
+    for n,F in cases:
+        basegood={x for x in range(1<<n) if sat(F,x)}
+        for mode in ('C4','P6'):
+            N,gs,pins,ps,largest=lift(n,F,mode)
+            expected={extension(x,gs,pins) for x in basegood}
+            assert len(expected)==len(basegood)
+            for x in expected:assert sat(ps,x)
+            if N<=14:
+                rawgood={x for x in range(1<<N) if sat(ps,x)};assert rawgood==expected
+                ct['full_truth_table_systems']+=1;ct['full_truth_table_assignments']+=1<<N
+            else:
+                rawgood=expected
+                # large systems: direct evaluate pinned arbitrary raw assignments against base & copy consistency
+                for _ in range(200):
+                    x=(rng.randrange(1<<N) | sum(1<<p for p in pins)) if _%2 else rng.randrange(1<<N)
+                    assert sat(ps,x)==(x in expected)
+                    ct['large_full_assignment_samples']+=1
+            if N<=8:cuts=range(1<<N)
+            elif N<=14:cuts=rng.sample(range(1<<N),64)
+            else:cuts=[rng.randrange(1<<N) for _ in range(60)]
+            for R in cuts:
+                ps2,live,L=cut_compile(n,basegood,R,gs,pins)
+                proj={x&R for x in rawgood}
+                # Compare original-coordinate exact emitted relation on every surviving assignment for small cut,
+                # sampled assignments + all true assignments otherwise.
+                if R.bit_count()<=10:
+                    vals=[];a=R
+                    while True:
+                        vals.append(a)
+                        if not a:break
+                        a=(a-1)&R
+                else:vals=[rng.randrange(1<<N)&R for _ in range(160)]+list(proj)
+                for a in vals:
+                    assert sat(ps2,a)==(a in proj),(mode,n,F,R,a)
+                    ct['cut_assignment_checks']+=1
+                ct['cut_checks']+=1
+            # Every random order of last-copy events traces a whole base ordering; emit actual upper systems.
+            for _ in range(30):
+                O=list(range(N));rng.shuffle(O);R=(1<<N)-1;last=n;seq=[]
+                for u in O:
+                    R^=1<<u
+                    live=[i for i,g in enumerate(gs) if any(R>>v&1 for v in g)]
+                    assert len(live)<=last and last-len(live)<=1
+                    seq.append(len(live));last=len(live)
+                    ct['ordered_prefixes']+=1
+                assert last==0 and set(seq)|{n}==set(range(n+1))
+            ct['systems']+=1;ct['max_'+mode+'_variables']=max(ct['max_'+mode+'_variables'],N)
+            ct['max_'+mode+'_component']=max(ct['max_'+mode+'_component'],largest)
+    # Force actual C4 and P6 components with both logical copies repeated elsewhere.
+    F=[{3},{1,0},{2,0}]
+    for mode in ('C4','P6'):
+        N,gs,pins,ps,L=lift(2,F,mode)
+        assert L==(4 if mode=='C4' else 6)
+    print('pure product transfer audits',dict(ct),'elapsed',round(monotonic()-t,3),flush=True)
+if __name__=='__main__':run()
+
+========================================================================
+code/referee_checks.py
+========================================================================
+"""Independent small oracle and direct injective-fiber checks.
+No third-party dependencies. Run with Python 3.10+.
+"""
+from itertools import combinations
+from collections import Counter
+from independent_audit import minimum, affine_sets, is_affine
+from pure_product_peak_transfer import lift, sat, extension
+
+def direct_oracle(n,S):
+    """Different minimum-cost cover algorithm: bottom-up DP over false subsets.
+    Obtain ANF coefficients from explicit parity of subassignments, not the
+    iterative Moebius transform used in independent_audit.py.
+    """
+    B=((1<<(1<<n))-1)^S
+    masks=[i for i in range(B+1) if i&B==i]
+    def weight(p):
+        return sum(sum((p>>x)&1 for x in range(1<<n) if x&m==x)%2
+                   for m in range(1<<n))
+    costs={p:weight(p) for p in masks if p}
+    dp={0:0}
+    # For an uncovered subset T, choose any equation that covers its low bit.
+    # T minus its covered points is strictly smaller even if another point
+    # is also covered by a previously chosen equation.
+    for T in masks[1:]:
+        b=T&-T
+        dp[T]=min(w+dp[T&~p] for p,w in costs.items() if p&b)
+    return dp[B]
+
+def oracle_checks():
+    num=0
+    for n in range(4):
+        for S in range(1<<(1<<n)):
+            assert direct_oracle(n,S)==minimum(n,S),(n,S)
+            num+=1
+    print("independent exact-cost oracle: relations=",num,sep="")
+
+def injectivity_checks():
+    # Enumerate forests independently via incremental reachability.
+    c=Counter()
+    for n in range(1,6):
+        edges=list(combinations(range(n),2))
+        for g in range(1<<len(edges)):
+            es=[edge for i,edge in enumerate(edges) if g>>i&1]
+            reached=[{i} for i in range(n)]
+            for u,v in es:
+                if v in reached[u]:break
+                component=reached[u]|reached[v]
+                for x in component:reached[x]=component
+            else:
+                c['forests']+=1
+                features=[tuple(((x>>u)&1)*((x>>v)&1) for u,v in es)
+                          for x in range(1<<n)]
+                vals=[sum(y<<j for j,y in enumerate(z)) for z in features]
+                for A in affine_sets(len(es)):
+                    Q={x for x in range(1<<n) if vals[x] in A}
+                    c['systems']+=1
+                    if len({features[x] for x in Q})==len(Q):
+                        c['injective']+=1
+                        assert is_affine(Q)
+                        if any(x^(1<<i) in Q for x in Q for i in range(n)):
+                            c['injective_with_adjacent']+=1
+    print("injective-feature affine check:",dict(c))
+
+def onehot():
+    # 1+x1+x2+x3=0, x1*x2=x1*x3=x2*x3=0
+    F=[{0,1,2,4},{3},{5},{6}]
+    truth={x for x in range(8) if sat(F,x)}
+    assert truth=={1,2,4}
+    for mode in ('C4','P6'):
+        N,groups,pins,H,maxcomp=lift(3,F,mode)
+        for x in range(8):
+            assert sat(H,extension(x,groups,pins))==(x in truth)
+        # Each satisfying extension has no Hamming-distance-one neighbor
+        # because every raw logical bit is duplicated and every pin is fixed.
+        for x in truth:
+            y=extension(x,groups,pins)
+            assert all(not sat(H,y^(1<<i)) for i in range(N))
+        print("one-hot witness:",mode,"N=",N,"monomials=",sum(map(len,H)),
+              "max component=",maxcomp,"adjacent flips excluded=",N*len(truth))
+
+if __name__=='__main__':
+    oracle_checks();injectivity_checks();onehot()
+
+========================================================================
+code/product_feature_observability.cpp
+========================================================================
+// Exhaustive fiber observability, all simple graphs on <=6 vertices.
+#include <bits/stdc++.h>
+using namespace std;
+int main(){
+  uint64_t graphs=0,fibers=0,bits=0,zeroPairs=0,forestPairs=0;
+  int minGeneral=99,minForest=99;
+  int firstGeneralN=-1,firstGeneralG=-1,firstForestN=-1,firstForestG=-1;
+  for(int n=0;n<=6;n++){
+    vector<pair<int,int>> es;
+    for(int u=0;u<n;u++)for(int v=u+1;v<n;v++)es.push_back({u,v});
+    int X=1<<n,G=1<<es.size();
+    vector<int> full(X);
+    for(int x=0;x<X;x++)for(int j=0;j<(int)es.size();j++){
+      auto [u,v]=es[j];if((x>>u&1)&&(x>>v&1))full[x]|=1<<j;
+    }
+    vector<int> adj(n);
+    for(int g=0;g<G;g++){
+      ++graphs;fill(adj.begin(),adj.end(),0);
+      for(int j=0;j<(int)es.size();j++)if(g>>j&1){auto [u,v]=es[j];adj[u]|=1<<v;adj[v]|=1<<u;}
+      // component sizes and acyclicity independently.
+      vector<int> comp(n),isTree(n);int left=X-1;
+      while(left){
+        int C=left&-left,old=0;
+        while(C!=old){old=C;for(int u=0;u<n;u++)if(C>>u&1)C|=adj[u];}
+        left&=~C;int sz=__builtin_popcount((unsigned)C),deg=0;
+        for(int u=0;u<n;u++)if(C>>u&1)deg+=__builtin_popcount((unsigned)adj[u]);
+        for(int u=0;u<n;u++)if(C>>u&1){comp[u]=sz;isTree[u]=(deg==2*(sz-1));}
+      }
+      unordered_map<int,pair<int,int>> data;
+      for(int x=0;x<X;x++){
+        int z=full[x]&g;
+        auto it=data.find(z);
+        if(it==data.end())data.emplace(z,make_pair(x,x));
+        else{it->second.first&=x;it->second.second|=x;}
+      }
+      for(auto [z,ab]:data){
+        ++fibers;int U=0;
+        for(int j=0;j<(int)es.size();j++)if(z>>j&1){auto [u,v]=es[j];U|=(1<<u)|(1<<v);}
+        int dominate=U;
+        for(int u=0;u<n;u++)if(U>>u&1)dominate|=adj[u];
+        int fixed=(X-1)&~(ab.first^ab.second);
+        assert(fixed==dominate&&ab.first==U);
+        bits+=n;
+        int zeros=fixed&~U;
+        for(int j=0;j<(int)es.size();j++)if(g>>j&1){
+          auto [u,v]=es[j];
+          if((zeros>>u&1)&&(zeros>>v&1)){
+            ++zeroPairs;assert(comp[u]>=4);
+            if(comp[u]<minGeneral){minGeneral=comp[u];firstGeneralN=n;firstGeneralG=g;}
+            if(isTree[u]){
+              ++forestPairs;assert(comp[u]>=6);
+              if(comp[u]<minForest){minForest=comp[u];firstForestN=n;firstForestG=g;}
+            }
+          }
+        }
+      }
+    }
+  }
+  cout<<"graphs="<<graphs<<" fibers="<<fibers<<" bit_observability_checks="<<bits
+      <<" adjacent_determined_zero_pairs="<<zeroPairs<<" forest_pairs="<<forestPairs<<"\n";
+  cout<<"minimum_component_general="<<minGeneral<<" witness_n="<<firstGeneralN<<" graph_mask="<<firstGeneralG
+      <<" minimum_component_forest="<<minForest<<" witness_n="<<firstForestN<<" graph_mask="<<firstForestG<<"\n";
+}
+
+========================================================================
+run_checks.sh
+========================================================================
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "--enumerate-only" ) ]]; then
+  echo "Usage: bash run_checks.sh [--enumerate-only]" >&2
+  exit 2
+fi
+if [[ "${PYTHONOPTIMIZE:-0}" != "0" && -n "${PYTHONOPTIMIZE:-}" ]]; then
+  echo 'Assertions must be enabled; unset PYTHONOPTIMIZE.' >&2
+  exit 1
+fi
+python="${PYTHON:-python3}"
+cxx="${CXX:-c++}"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p results/local
+"$python" -u code/independent_audit.py | tee results/local/independent_audit.log
+"$python" -u code/pure_product_peak_transfer.py | tee results/local/pure_product_peak_transfer.log
+"$cxx" -O3 -std=c++17 code/product_feature_observability.cpp -o "$tmp/observability"
+"$tmp/observability" | tee results/local/product_feature_observability.log
+"$python" -u code/referee_checks.py | tee results/local/referee_checks.log
+"$python" -u code/linear_baseline.py | tee results/local/linear_baseline.log
+if [[ "${1:-}" == "--enumerate-only" ]]; then
+  echo 'All enumeration and mathematical assertions passed; count comparison not run.'
+else
+  "$python" code/check_logs.py results/local
+  echo 'All verification programs passed and expected counts matched.'
+fi
+
+========================================================================
+results/expected_counts.json
+========================================================================
+{
+  "exact_copy": {
+    "cut_sandwiches": 5280,
+    "redundant_deletion_checks": 3408,
+    "exact_peak_pairs": 341
+  },
+  "forest": {
+    "forests": 339,
+    "affine_feature_systems": 45898,
+    "no_adjacent_solution_systems": 7587
+  },
+  "compiler": {
+    "full_truth_table_systems": 59,
+    "full_truth_table_assignments": 44032,
+    "cut_assignment_checks": 427662,
+    "cut_checks": 4220,
+    "ordered_prefixes": 21360,
+    "systems": 76,
+    "max_C4_variables": 23,
+    "max_C4_component": 4,
+    "max_P6_variables": 33,
+    "max_P6_component": 6,
+    "large_full_assignment_samples": 3400
+  },
+  "observability": {
+    "graphs": 33868,
+    "fibers": 1111759,
+    "bit_observability_checks": 6654297,
+    "adjacent_determined_zero_pairs": 935749,
+    "forest_pairs": 360,
+    "minimum_component_general": 4,
+    "minimum_component_forest": 6
+  },
+  "injective": {
+    "forests": 339,
+    "systems": 45898,
+    "injective": 10953,
+    "injective_with_adjacent": 3366
+  },
+  "oracle_relations": 278,
+  "linear_baseline": {
+    "matching_systems": 158,
+    "matching_truth_assignments": 7731,
+    "pure_coherent_assignments": 90,
+    "pure_preprocessing_size_cases": 16
+  }
+}
