@@ -1,0 +1,42 @@
+name: Stage draft v1.0.0 preprint release
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/stage-release.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stage-draft:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify release package
+        run: |
+          sha256sum -c SHA256SUMS
+          bash run_checks.sh
+      - name: Create unpublished release draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view v1.0.0 >/dev/null 2>&1; then
+            echo "v1.0.0 already exists; not modifying it."
+            exit 0
+          fi
+          cp manuscript/manuscript.pdf "$RUNNER_TEMP/Pure_Product_Peak_Transfer_v1.0.0.pdf"
+          git archive --format=zip --prefix=pure-product-peak-transfer-1.0.0/ "$GITHUB_SHA" > "$RUNNER_TEMP/Pure_Product_Peak_Transfer_v1.0.0.zip"
+          gh release create v1.0.0 --draft --target "$GITHUB_SHA" \
+            --title "v1.0.0 — Research preprint and reproducibility archive" \
+            --notes-file RELEASE_NOTES.md \
+            "$RUNNER_TEMP/Pure_Product_Peak_Transfer_v1.0.0.pdf" \
+            "$RUNNER_TEMP/Pure_Product_Peak_Transfer_v1.0.0.zip"
+          gh release view v1.0.0 --json isDraft,tagName,targetCommitish,url

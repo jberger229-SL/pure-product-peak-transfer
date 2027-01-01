@@ -1,7 +1,10 @@
 cff-version: 1.2.0
-message: "If you use this work, please cite the accompanying manuscript."
+message: "If you use this work, please cite the accompanying AI-generated, author-directed research preprint."
 title: "Exact Peak Preservation under Boolean Copy-and-Pin Lifts and a Sharp Six-Vertex Threshold for Pure-Product Forests — reproducibility archive"
 type: software
+version: 1.0.0
+repository-code: "https://github.com/jberger229-SL/pure-product-peak-transfer"
+abstract: "Human-directed, AI-generated research preprint and computational verification of intrinsic Boolean algebraic elimination peak preservation under copy-and-pin lifts."
 authors:
   - family-names: Berger
     given-names: Jonathan H.
@@ -12,4 +15,4 @@ preferred-citation:
     - family-names: Berger
       given-names: Jonathan H.
   year: 2027
-  notes: "Manuscript and reproducibility supplement."
+  notes: "Human-directed, AI-generated research preprint and reproducibility supplement; not a peer-reviewed journal publication."

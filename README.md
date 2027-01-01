@@ -64,10 +64,12 @@ pdflatex -interaction=nonstopmode -halt-on-error manuscript.tex
 pdflatex -interaction=nonstopmode -halt-on-error manuscript.tex
 ```
 
-The underlying proofs do not require finite enumeration. The tests are small-instance checks, not independent certification by an external referee. The manuscript's LaTeX source and PDF are included. A permanent archival repository identifier should be added upon actual deposit. Citation metadata is supplied in `CITATION.cff`. See the scoped licensing information below.
+The underlying proofs do not require finite enumeration. The tests are small-instance checks, not independent certification by an external referee. The manuscript's LaTeX source and PDF are included. A permanent archival repository identifier will be added upon actual deposit. Citation metadata is supplied in `CITATION.cff`. See the scoped licensing information below.
 
 ## Licensing
 
 - **Software:** MIT, as set out in [LICENSE-CODE.txt](LICENSE-CODE.txt), applies to the original verification programs under `code/`, the reproduction script `run_checks.sh`, the automation workflow under `.github/workflows/`, and the reproduced program text inside `SOURCE_LISTING.txt`. Rights are licensed only to the extent held by the author.
-- **Manuscript and scholarly documentation:** the proposed public-release license is CC BY 4.0. Read [LICENSE-MANUSCRIPT.md](LICENSE-MANUSCRIPT.md). The grant remains pending confirmation of applicable rights and the intended journal policy before release.
+- **Manuscript and scholarly documentation:** CC BY 4.0, to the extent that the author holds the relevant rights. See [LICENSE-MANUSCRIPT.md](LICENSE-MANUSCRIPT.md). This license applies to the preprint and its original documentation, not to any future journal-published version.
 - Third-party references and any rights outside the author's authority are excluded. No blanket repository-wide license is asserted.
+
+Release notes and archival workflow: [v1.0.0 notes](RELEASE_NOTES.md) and [archiving guide](docs/ARCHIVAL_RELEASE.md).
